@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/dev/flux-operator/gateway-policy.yaml
+# ~/repos/personal/kube_local/infrastructure/base/flux-operator/gateway-policy.yaml
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
