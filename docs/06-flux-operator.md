@@ -251,6 +251,7 @@ spec:
   parentRefs:
     - name: web
       namespace: gateway
+      sectionName: https
   hostnames: ["flux.${CLUSTER_DOMAIN}"]
   rules:
     - backendRefs:

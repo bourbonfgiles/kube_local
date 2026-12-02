@@ -247,6 +247,7 @@ spec:
   parentRefs:
     - name: web
       namespace: gateway
+      sectionName: https
   hostnames: ["grafana.${CLUSTER_DOMAIN}"]
   rules:
     - backendRefs:
@@ -262,6 +263,7 @@ spec:
   parentRefs:
     - name: web
       namespace: gateway
+      sectionName: https
   hostnames: ["prometheus.${CLUSTER_DOMAIN}"]
   rules:
     - backendRefs:
@@ -271,7 +273,8 @@ spec:
 
 Grafana's dashboards read from Prometheus, but its own UI is where you check
 what's scraped and try PromQL. The wildcard certificate and ExternalDNS cover
-both names.
+both names. `sectionName: https` keeps them off the `http` listener, where the
+redirect sends them (lesson 4).
 
 ### 4. Cilium's metrics
 

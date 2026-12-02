@@ -8,6 +8,7 @@ spec:
   parentRefs:
     - name: web
       namespace: gateway
+      sectionName: https
   hostnames: ["grafana.${CLUSTER_DOMAIN}"]
   rules:
     - backendRefs:
@@ -23,6 +24,7 @@ spec:
   parentRefs:
     - name: web
       namespace: gateway
+      sectionName: https
   hostnames: ["prometheus.${CLUSTER_DOMAIN}"]
   rules:
     - backendRefs:
