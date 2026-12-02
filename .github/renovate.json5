@@ -6,6 +6,14 @@
     // The default only matches gotk-components.yaml.
     "managerFilePatterns": ["/^(clusters|infrastructure|apps)/.+\\.ya?ml$/"]
   },
+  "packageRules": [
+    {
+      // Odd minors (9.21) are ISC's development branch: digests only.
+      "matchDepNames": ["docker.io/internetsystemsconsortium/bind9"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    }
+  ],
   "customManagers": [
     {
       "customType": "regex",
@@ -13,6 +21,14 @@
       "matchStrings": ["GATEWAY_API_VERSION=\"(?<currentValue>[^\"]+)\""],
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "kubernetes-sigs/gateway-api"
+    },
+    {
+      // ISC only publishes minor tags, so the digest is the pin.
+      "customType": "regex",
+      "managerFilePatterns": ["/^overlays/local/dns/bind\\.yaml$/"],
+      "matchStrings": ["image: (?<depName>docker\\.io/internetsystemsconsortium/bind9):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "loose"
     }
   ]
 }

@@ -59,7 +59,7 @@ clusters/, infrastructure/,   What Flux applies, in layers.
   apps/
 docs/                         Lessons: what to install next, by hand then with Flux.
   adr/                        Decisions behind the platform.
-.github/renovate.json5        Renovate: Flux sources and charts, actions, the Gateway API pin.
+.github/renovate.json5        Renovate: Flux sources and charts, actions, the Gateway API and bind9 pins.
 .github/validate.sh           Builds every Flux Kustomization offline and runs kubeconform.
 .github/workflows/            Runs validate.sh on pull requests and on master.
 ```
