@@ -76,6 +76,7 @@ kubectl --context k3d-dev apply -f route.yaml
 | ConfigMap | `otel-demo-values-base` | `~/repos/personal/kube_local/apps/base/otel-demo/values.yaml` |
 | ConfigMap | `otel-demo-values-dev` | `~/repos/personal/kube_local/apps/dev/otel-demo/values.yaml` |
 | HTTPRoute | `otel` | `~/repos/personal/kube_local/apps/base/otel-demo/route.yaml` |
+| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: `otel-demo` |
 
 ### 1. The demo
 
@@ -179,11 +180,105 @@ spec:
           port: 8080
 ```
 
+And its namespace in the Alert:
+
+**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+
+Before:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+    - { kind: HelmRelease, name: "*", namespace: flagger-system }
+    - { kind: HelmRepository, name: "*", namespace: flagger-system }
+```
+
+After:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+    - { kind: HelmRelease, name: "*", namespace: flagger-system }
+    - { kind: HelmRepository, name: "*", namespace: flagger-system }
+    # ── new ──
+    - { kind: HelmRelease, name: "*", namespace: otel-demo }
+    - { kind: HelmRepository, name: "*", namespace: otel-demo }
+    # ── end new ──
+```
+
 ### 2. Push and watch it come up
 
 ```sh
 git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/
+git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/ ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
 git -C ~/repos/personal/kube_local commit -m "OpenTelemetry demo"
 git -C ~/repos/personal/kube_local push
 flux --context k3d-dev reconcile kustomization flux-system --with-source

@@ -65,6 +65,7 @@ kubectl --context k3d-dev apply -f scaledobject.yaml
 | Namespace | `keda` | `~/repos/personal/kube_local/infrastructure/base/keda/namespace.yaml` |
 | HelmRepository | `kedacore` | `~/repos/personal/kube_local/infrastructure/base/keda/source.yaml` |
 | HelmRelease | `keda` | `~/repos/personal/kube_local/infrastructure/base/keda/release.yaml` |
+| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: `keda` |
 | ScaledObject | `otel-demo/accounting` | `~/repos/personal/kube_local/apps/base/otel-demo/scaledobject.yaml` |
 
 No values ConfigMaps: KEDA's defaults are fine.
@@ -114,6 +115,104 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: kedacore
+```
+
+Its namespace goes in the Alert:
+
+**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+
+Before:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+    - { kind: HelmRelease, name: "*", namespace: flagger-system }
+    - { kind: HelmRepository, name: "*", namespace: flagger-system }
+    - { kind: HelmRelease, name: "*", namespace: otel-demo }
+    - { kind: HelmRepository, name: "*", namespace: otel-demo }
+```
+
+After:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+    - { kind: HelmRelease, name: "*", namespace: flagger-system }
+    - { kind: HelmRepository, name: "*", namespace: flagger-system }
+    - { kind: HelmRelease, name: "*", namespace: otel-demo }
+    - { kind: HelmRepository, name: "*", namespace: otel-demo }
+    # ── new ──
+    - { kind: HelmRelease, name: "*", namespace: keda }
+    - { kind: HelmRepository, name: "*", namespace: keda }
+    # ── end new ──
 ```
 
 Push it first: `apps-base` can't apply a ScaledObject until KEDA's CRDs

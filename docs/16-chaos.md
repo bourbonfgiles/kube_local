@@ -71,6 +71,7 @@ Nothing records who broke what, or how to stop it all at once.
 | HelmRepository | `chaos-mesh` | `~/repos/personal/kube_local/infrastructure/base/chaos-mesh/source.yaml` |
 | HelmRelease | `chaos-mesh` | `~/repos/personal/kube_local/infrastructure/base/chaos-mesh/release.yaml` |
 | ConfigMap | `chaos-mesh-values-dev` | `~/repos/personal/kube_local/infrastructure/dev/chaos-mesh/values.yaml` |
+| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: `chaos-mesh` |
 | HTTPRoute | `chaos-mesh/dashboard` | `~/repos/personal/kube_local/infrastructure/base/chaos-mesh/route.yaml` |
 | Kustomization | `flux-system/chaos` | `~/repos/personal/kube_local/clusters/dev/chaos.yaml` |
 | Namespace, Schedules | `chaos` | `~/repos/personal/kube_local/chaos/*.yaml` |
@@ -164,6 +165,115 @@ spec:
     - backendRefs:
         - name: chaos-dashboard
           port: 2333
+```
+
+Its namespace goes in the Alert. `chaos` below holds only Chaos Mesh objects,
+and its Kustomization is in `flux-system`, so it needs no lines:
+
+**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+
+Before:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: GitRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+    - { kind: HelmRelease, name: "*", namespace: flagger-system }
+    - { kind: HelmRepository, name: "*", namespace: flagger-system }
+    - { kind: HelmRelease, name: "*", namespace: otel-demo }
+    - { kind: HelmRepository, name: "*", namespace: otel-demo }
+    - { kind: HelmRelease, name: "*", namespace: keda }
+    - { kind: HelmRepository, name: "*", namespace: keda }
+    - { kind: HelmRelease, name: "*", namespace: minecraft }
+    - { kind: HelmRepository, name: "*", namespace: minecraft }
+```
+
+After:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: GitRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+    - { kind: HelmRelease, name: "*", namespace: flagger-system }
+    - { kind: HelmRepository, name: "*", namespace: flagger-system }
+    - { kind: HelmRelease, name: "*", namespace: otel-demo }
+    - { kind: HelmRepository, name: "*", namespace: otel-demo }
+    - { kind: HelmRelease, name: "*", namespace: keda }
+    - { kind: HelmRepository, name: "*", namespace: keda }
+    - { kind: HelmRelease, name: "*", namespace: minecraft }
+    - { kind: HelmRepository, name: "*", namespace: minecraft }
+    # ── new ──
+    - { kind: HelmRelease, name: "*", namespace: chaos-mesh }
+    - { kind: HelmRepository, name: "*", namespace: chaos-mesh }
+    # ── end new ──
 ```
 
 ### 2. The switch
