@@ -461,18 +461,18 @@ spec:
     cluster: dev
   eventSources:
     # No namespace: the Alert's own, flux-system
-    - { kind: GitRepository, name: '*' }
-    - { kind: Kustomization, name: '*' }
-    - { kind: HelmRelease, name: '*' }
-    - { kind: OCIRepository, name: '*' }
-    - { kind: HelmRelease, name: '*', namespace: kube-system }
-    - { kind: HelmRepository, name: '*', namespace: kube-system }
-    - { kind: HelmRelease, name: '*', namespace: cert-manager }
-    - { kind: OCIRepository, name: '*', namespace: cert-manager }
-    - { kind: HelmRelease, name: '*', namespace: external-dns }
-    - { kind: HelmRepository, name: '*', namespace: external-dns }
-    - { kind: HelmRelease, name: '*', namespace: podinfo }
-    - { kind: OCIRepository, name: '*', namespace: podinfo }
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: podinfo }
+    - { kind: OCIRepository, name: "*", namespace: podinfo }
 ```
 
 ```sh
