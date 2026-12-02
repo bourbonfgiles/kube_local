@@ -35,3 +35,5 @@ spec:
     - { kind: HelmRepository, name: "*", namespace: external-dns }
     - { kind: HelmRelease, name: "*", namespace: podinfo }
     - { kind: OCIRepository, name: "*", namespace: podinfo }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }

@@ -87,6 +87,7 @@ k3d registry and this cluster's branch.
 | ImageRepository, ImagePolicy, ImageUpdateAutomation | `podinfo` | `~/repos/personal/kube_local/apps/dev/podinfo/image.yaml` |
 | HelmRelease, changed | `podinfo` | `~/repos/personal/kube_local/apps/base/podinfo/release.yaml`: the tag moves to `spec.values` |
 | ConfigMap, changed | `podinfo-values-dev` | `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml`: `image.tag` removed |
+| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: the image objects in `podinfo` |
 
 ### 1. Move the tag where Flux can rewrite it
 
@@ -242,10 +243,108 @@ spec:
     strategy: Setters
 ```
 
-### 3. Push, and watch Flux promote
+### 3. Failures in the image objects to Discord
+
+The Alert lists kinds as well as namespaces, so the three new kinds need
+their own lines:
+
+**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+
+Before:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: podinfo }
+    - { kind: OCIRepository, name: "*", namespace: podinfo }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+```
+
+After:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: podinfo }
+    - { kind: OCIRepository, name: "*", namespace: podinfo }
+    # ── new ──
+    - { kind: ImageRepository, name: "*", namespace: podinfo }
+    - { kind: ImagePolicy, name: "*", namespace: podinfo }
+    - { kind: ImageUpdateAutomation, name: "*", namespace: podinfo }
+    # ── end new ──
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+```
+
+### 4. Push, and watch Flux promote
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/
+git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/ ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
 git -C ~/repos/personal/kube_local commit -m "Image automation for podinfo"
 git -C ~/repos/personal/kube_local push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
@@ -304,7 +403,8 @@ End on `">=6.0.0 <7.0.0"`.
 1. Two environments: namespaces `podinfo-dev` and `podinfo-prod`, each with
    its own HelmRelease, policy and automation (automations only see their own
    namespace's policies). `dev` takes prereleases (`>=6.0.0-0`); `prod` only
-   stable.
+   stable. Both namespaces get their lines in `notifications.yaml`, as in
+   step 3.
 2. Promote: mirror `6.8.0-rc.1`. Only `dev` moves. Mirror the same image as
    `6.8.0`; `prod` follows.
 3. Harder: gate `prod` with review. Set its automation's `git.push.branch:

@@ -99,6 +99,7 @@ instead.
 | GitRepository | `kube-system/karpenter` | `~/repos/personal/kube_local/infrastructure/dev/karpenter/source.yaml` |
 | HelmRelease | `kube-system/karpenter` | `~/repos/personal/kube_local/infrastructure/dev/karpenter/release.yaml` |
 | ConfigMap | `kube-system/karpenter-values-dev` | `~/repos/personal/kube_local/infrastructure/dev/karpenter/values.yaml` |
+| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: `GitRepository` in `kube-system` |
 | KWOKNodeClass, NodePool | `default` | `~/repos/personal/kube_local/infrastructure/dev-config/karpenter/nodepool.yaml` |
 | Deployment | `default/inflate` | `~/repos/personal/kube_local/apps/dev/inflate/inflate.yaml`: test load, removed at the end |
 | KWOK controller, image | | Commands: steps 2 and 3, again after a rebuild |
@@ -277,7 +278,111 @@ spec:
     cpu: 64
 ```
 
-### 6. Push and check
+### 6. Failures to Discord
+
+`kube-system` is in the Alert already, but only for Helm kinds. The
+GitRepository needs its own line:
+
+**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+
+Before:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+    - { kind: HelmRelease, name: "*", namespace: flagger-system }
+    - { kind: HelmRepository, name: "*", namespace: flagger-system }
+    - { kind: HelmRelease, name: "*", namespace: otel-demo }
+    - { kind: HelmRepository, name: "*", namespace: otel-demo }
+    - { kind: HelmRelease, name: "*", namespace: keda }
+    - { kind: HelmRepository, name: "*", namespace: keda }
+```
+
+After:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    # ── new ──
+    - { kind: GitRepository, name: "*", namespace: kube-system }
+    # ── end new ──
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+    - { kind: HelmRelease, name: "*", namespace: flagger-system }
+    - { kind: HelmRepository, name: "*", namespace: flagger-system }
+    - { kind: HelmRelease, name: "*", namespace: otel-demo }
+    - { kind: HelmRepository, name: "*", namespace: otel-demo }
+    - { kind: HelmRelease, name: "*", namespace: keda }
+    - { kind: HelmRepository, name: "*", namespace: keda }
+```
+
+### 7. Push and check
 
 ```sh
 git -C ~/repos/personal/kube_local pull

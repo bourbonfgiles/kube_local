@@ -137,7 +137,7 @@ lists every key.
 | ConfigMap | `flux-operator-values-base` | `~/repos/personal/kube_local/infrastructure/base/flux-operator/values.yaml` |
 | ConfigMap | `flux-operator-values-dev` | `~/repos/personal/kube_local/infrastructure/dev/flux-operator/values.yaml` |
 | HTTPRoute | `flux-system/flux` | `~/repos/personal/kube_local/infrastructure/base/flux-operator/route.yaml` |
-| CiliumNetworkPolicy | `flux-system/flux-web-from-gateway` | `~/repos/personal/kube_local/infrastructure/dev/flux-operator/gateway-policy.yaml` |
+| CiliumNetworkPolicy | `flux-system/flux-web-from-gateway` | `~/repos/personal/kube_local/infrastructure/base/flux-operator/gateway-policy.yaml` |
 | FluxInstance | `flux-system/flux` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/instance.yaml` |
 | Removed | The bootstrap files | `~/repos/personal/kube_local/clusters/dev/flux-system/` |
 | Secret, encrypted | `flux-system/discord-webhook` | `~/repos/personal/kube_local/secrets/dev/flux-discord-webhook.yaml` |
@@ -251,6 +251,7 @@ spec:
   parentRefs:
     - name: web
       namespace: gateway
+      sectionName: https
   hostnames: ["flux.${CLUSTER_DOMAIN}"]
   rules:
     - backendRefs:
@@ -263,11 +264,11 @@ bootstrap: every pod in it accepts traffic only on the ports they list, and
 only from pods. The chart adds one for port 9080, also from pods. Cilium's
 Gateway isn't a pod: its traffic to a backend carries Cilium's reserved
 `ingress` identity, which a plain NetworkPolicy can't name. So this cluster
-adds a Cilium policy for it:
+adds a Cilium policy for it, beside the route it serves:
 
-**Write `~/repos/personal/kube_local/infrastructure/dev/flux-operator/gateway-policy.yaml`**
+**Write `~/repos/personal/kube_local/infrastructure/base/flux-operator/gateway-policy.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev/flux-operator/gateway-policy.yaml
+# ~/repos/personal/kube_local/infrastructure/base/flux-operator/gateway-policy.yaml
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -461,18 +462,18 @@ spec:
     cluster: dev
   eventSources:
     # No namespace: the Alert's own, flux-system
-    - { kind: GitRepository, name: '*' }
-    - { kind: Kustomization, name: '*' }
-    - { kind: HelmRelease, name: '*' }
-    - { kind: OCIRepository, name: '*' }
-    - { kind: HelmRelease, name: '*', namespace: kube-system }
-    - { kind: HelmRepository, name: '*', namespace: kube-system }
-    - { kind: HelmRelease, name: '*', namespace: cert-manager }
-    - { kind: OCIRepository, name: '*', namespace: cert-manager }
-    - { kind: HelmRelease, name: '*', namespace: external-dns }
-    - { kind: HelmRepository, name: '*', namespace: external-dns }
-    - { kind: HelmRelease, name: '*', namespace: podinfo }
-    - { kind: OCIRepository, name: '*', namespace: podinfo }
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: podinfo }
+    - { kind: OCIRepository, name: "*", namespace: podinfo }
 ```
 
 ```sh
@@ -515,7 +516,7 @@ Each row is one commit, then its revert unless it says otherwise. Try any you li
 | `distribution.version: "2.10.x"` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/instance.yaml` | A Flux upgrade as a commit: the operator rolls the controllers to 2.10, and `flux --context k3d-dev version` shows it. Keep this one; your CLI is 2.10 |
 | `eventSeverity: info` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml` | Every reconcile that changes something posts too: upgrades, applies, new artifacts. Useful for a deploy log, noisy as an alarm |
 | `suspend: true` on the Alert | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml` | Silence while you break things on purpose. Events during it are dropped, not queued |
-| Delete `gateway-policy.yaml` | `~/repos/personal/kube_local/infrastructure/dev/flux-operator/gateway-policy.yaml` | The UI hangs, then `503`. `hubble observe --namespace flux-system --verdict DROPPED` shows `ingress` → `flux-operator` dropped. Put it back |
+| Delete `gateway-policy.yaml` | `~/repos/personal/kube_local/infrastructure/base/flux-operator/gateway-policy.yaml` | The UI hangs, then `503`. `hubble observe --namespace flux-system --verdict DROPPED` shows `ingress` → `flux-operator` dropped. Put it back |
 | Remove `image-automation-controller` from `components` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/instance.yaml` | The operator deletes that Deployment within a reconcile. Put it back before lesson 9 |
 | `web.config` with `authentication.type: Anonymous`, `anonymous.groups: [flux-web-admins]`, plus a ClusterRoleBinding of `flux-web-admins` to `flux-web-admin` | `~/repos/personal/kube_local/infrastructure/dev/flux-operator/values.yaml`, a new file beside it | Reconcile, suspend and resume buttons appear for everyone who reaches the page. Bound to `flux-web-user` instead, it can read Secrets, which the default can't |
 

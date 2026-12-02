@@ -24,9 +24,11 @@ IPAM with L2 announcements standing in for a cloud load balancer.
 ## Costs
 
 - A bad Cilium value takes the network down, and Flux with it. Recovery is
-  lesson 2's: suspend the HelmRelease, rerun `bootstrap.sh`, fix Git, resume.
+  lesson 2's: suspend the HelmRelease, fix the values in Git, rerun
+  `bootstrap.sh` (it installs Git's version and values), push, resume.
 - Lessons 0 and 1 stay by hand: Cilium must exist before Flux can run.
-- k3d needs its own settings, kept apart in `overlays/local/`.
+- k3d needs its own settings, kept apart in `infrastructure/dev/` and
+  `overlays/local/`.
 - A plain `NetworkPolicy` can't select the Gateway's `ingress` identity; it
   takes a `CiliumNetworkPolicy`.
 

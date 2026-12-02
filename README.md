@@ -48,25 +48,25 @@ Git and applied by Flux, following [docs/](docs/README.md).
 ## Contents
 
 ```
-cilium/values.yaml            Cilium settings you'd also use on EKS.
 overlays/local/               Everything that only exists because this is k3d.
   bootstrap.sh                Gateway API CRDs, Cilium, LB pool, local DNS.
-  cilium-values.yaml          k3d-only Cilium settings.
   lb-ipam.yaml                LoadBalancer IP pool on the k3d node network.
   dns/bind.yaml               BIND serving kube.internal (stand-in for Route53).
-  dns/tsig-secret.sh          TSIG key BIND accepts updates with. Never in Git.
+  dns/tsig-secret.sh          TSIG key BIND accepts updates with: Git's (SOPS) if it
+                              decrypts, else a new one. Never in Git in plain text.
   dns/coredns-custom.yaml     Pods resolve kube.internal through BIND.
 clusters/, infrastructure/,   What Flux applies, in layers.
   apps/
 docs/                         Lessons: what to install next, by hand then with Flux.
   adr/                        Decisions behind the platform.
-.github/renovate.json5        Renovate: bumps the Cilium and Gateway API pins in bootstrap.sh.
+.github/renovate.json5        Renovate: Flux sources and charts, actions, the Gateway API and bind9 pins.
 .github/validate.sh           Builds every Flux Kustomization offline and runs kubeconform.
 .github/workflows/            Runs validate.sh on pull requests and on master.
 ```
 
-Helm merges `cilium/values.yaml` then `overlays/local/cilium-values.yaml`. No
-Kustomize.
+`bootstrap.sh` installs Cilium with the version and values Flux uses: the
+HelmRelease's pin and the `values.yaml` of its two ConfigMaps, base then dev.
+No Kustomize.
 
 ## Usage
 
@@ -83,7 +83,7 @@ kube-create
 ```mermaid
 flowchart LR
   empty["Empty cluster<br/>nodes NotReady"] --> crds["Gateway API CRDs"]
-  crds --> cilium["Cilium<br/>base + local values"]
+  crds --> cilium["Cilium<br/>Flux's version and values"]
   cilium --> ready["Nodes Ready<br/>LB pool applied"]
   ready --> dns["TSIG key + BIND<br/>kube.internal"]
   dns --> handoff["Ready for Flux"]
@@ -95,7 +95,7 @@ flowchart LR
 | --- | --- |
 | Nodes | `controlplane` (etcd, tainted `NoSchedule`) + 3 workers named like EKS (`i-0a1b2c3d4e5f60001.eu-west-2.compute.internal`), labelled `eu-west-2a/b/c`, `m5.large`, nodegroup `general` |
 | Kubernetes | k3s 1.36 |
-| CNI and Services | Cilium (pinned in `bootstrap.sh`), kube-proxy replacement, vxlan tunnel |
+| CNI and Services | Cilium (pinned in its HelmRelease), kube-proxy replacement, vxlan tunnel |
 | Gateway API | Standard CRDs (pinned in `bootstrap.sh`), GatewayClass `cilium` |
 | LoadBalancer | Cilium LB-IPAM + L2 announcements, `10.89.0.200-250`, reachable from the host |
 | DNS zone | BIND for `kube.internal` on `10.89.0.250`, empty, RFC2136 updates with TSIG key `externaldns` (`hmac-sha256`) |
@@ -109,14 +109,16 @@ flowchart LR
 
 ### Cilium settings
 
-Base (`cilium/values.yaml`): `kubeProxyReplacement: true`,
-`gatewayAPI.enabled: true`, Hubble relay and UI, `bpf.monitorAggregation: none`.
+Base (`infrastructure/base/cilium/values.yaml`): `kubeProxyReplacement: true`,
+`gatewayAPI.enabled: true`, Hubble relay, UI and metrics,
+`bpf.monitorAggregation: none`, Prometheus metrics and ServiceMonitors.
+`bootstrap.sh` turns the ServiceMonitors off until their CRDs exist.
 
-Local (`overlays/local/cilium-values.yaml`):
+Local (`infrastructure/dev/cilium/values.yaml`):
 
 | Setting | Why |
 | --- | --- |
-| `k8sServicePort: 6443`; `bootstrap.sh` sets `k8sServiceHost` to `<context>-serverlb` | No kube-proxy, so Cilium needs the API server address directly. |
+| `k8sServiceHost: k3d-dev-serverlb`, `k8sServicePort: 6443`; `bootstrap.sh` sets the host from the context | No kube-proxy, so Cilium needs the API server address directly. |
 | `routingMode: tunnel`, vxlan | k3d doesn't install pod CIDR routes on nodes. |
 | `l2announcements.enabled` | Stands in for a cloud load balancer, with `lb-ipam.yaml`. |
 | `cgroup.autoMount.enabled: false`, `cgroup.hostRoot: /sys/fs/cgroup` | k3d nodes don't propagate mounts; without this, ClusterIPs fail with `network is unreachable`. |
@@ -145,8 +147,34 @@ context.
 
 ## Bump Cilium or Gateway API
 
-Renovate opens the PR; nothing tests it but this. Run on the live cluster, which
-is the upgrade that will really happen:
+Renovate opens the PRs; nothing tests them but these checks, on the live
+cluster.
+
+| Pin | Where | Who applies it |
+| --- | --- | --- |
+| Cilium | `chart.spec.version` in `infrastructure/base/cilium/release.yaml` | Flux. `bootstrap.sh` reads the same pin for a new cluster |
+| Gateway API CRDs | `GATEWAY_API_VERSION` in `overlays/local/bootstrap.sh` | `bootstrap.sh` |
+
+Cilium: merge the Renovate PR, let Flux upgrade, then check:
+
+```sh
+flux --context k3d-dev reconcile kustomization flux-system --with-source
+kubectl --context k3d-dev get helmrelease cilium -n kube-system -w
+cilium status --context k3d-dev
+kubectl --context k3d-dev get gatewayclass cilium
+dig @10.89.0.250 kube.internal SOA +short
+```
+
+Fail: revert the merge, and Flux rolls Cilium back.
+
+```sh
+git -C ~/repos/personal/kube_local pull
+git -C ~/repos/personal/kube_local revert --no-edit -m 1 \
+  "$(git -C ~/repos/personal/kube_local log --merges -1 --format=%H --grep=/renovate/cilium)"
+git -C ~/repos/personal/kube_local push
+```
+
+Gateway API: run the PR's `bootstrap.sh` before merging:
 
 ```sh
 git -C ~/repos/personal/kube_local fetch
@@ -160,14 +188,15 @@ git -C ~/repos/personal/kube_local switch master
 
 | Check | Pass |
 | --- | --- |
+| HelmRelease `cilium` | `Ready` `True` at the new version |
 | `bootstrap.sh` | Exits 0 |
 | `cilium status` | All OK, no errors |
 | GatewayClass `cilium` | `ACCEPTED` `True` |
 | `dig` | Returns the SOA record |
 
-Pass: merge the PR. Fail: comment on the PR and run `bootstrap.sh` from
-`master`. Older CRDs don't always apply over newer ones; if it doesn't recover,
-`kube-delete` and `kube-create`.
+Pass: merge the Gateway API PR. Fail: comment on the PR and run `bootstrap.sh`
+from `master`. Older CRDs don't always apply over newer ones; if it doesn't
+recover, `kube-delete` and `kube-create`.
 
 ## Troubleshooting
 

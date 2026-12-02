@@ -83,6 +83,7 @@ For the real podinfo, so lesson 9's commits become canaries.
 | HelmRepository | `flagger` | `~/repos/personal/kube_local/infrastructure/base/flagger/source.yaml` |
 | HelmRelease | `flagger` | `~/repos/personal/kube_local/infrastructure/base/flagger/release.yaml` |
 | ConfigMap | `flagger-values-base` | `~/repos/personal/kube_local/infrastructure/base/flagger/values.yaml` |
+| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: `flagger-system` |
 | HelmRelease | `podinfo/loadtester` | `~/repos/personal/kube_local/apps/base/podinfo/loadtester.yaml` |
 | Canary | `podinfo/podinfo` | `~/repos/personal/kube_local/apps/base/podinfo/canary.yaml` |
 | HTTPRoute, deleted | `podinfo/podinfo` | `~/repos/personal/kube_local/apps/base/podinfo/route.yaml`: Flagger owns the route now |
@@ -157,6 +158,106 @@ data:
     metricsServer: http://kube-prometheus-stack-prometheus.monitoring:9090
 ```
 
+Its namespace goes in the Alert:
+
+**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+
+Before:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: podinfo }
+    - { kind: OCIRepository, name: "*", namespace: podinfo }
+    - { kind: ImageRepository, name: "*", namespace: podinfo }
+    - { kind: ImagePolicy, name: "*", namespace: podinfo }
+    - { kind: ImageUpdateAutomation, name: "*", namespace: podinfo }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+```
+
+After:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: podinfo }
+    - { kind: OCIRepository, name: "*", namespace: podinfo }
+    - { kind: ImageRepository, name: "*", namespace: podinfo }
+    - { kind: ImagePolicy, name: "*", namespace: podinfo }
+    - { kind: ImageUpdateAutomation, name: "*", namespace: podinfo }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+    # ── new ──
+    - { kind: HelmRelease, name: "*", namespace: flagger-system }
+    - { kind: HelmRepository, name: "*", namespace: flagger-system }
+    # ── end new ──
+```
+
 Push it first and wait for `Ready`: the Canary and MetricTemplate kinds come
 from its chart.
 
@@ -193,9 +294,12 @@ spec:
         namespace: flagger-system
 ```
 
-The Canary. The load goes through the Gateway, not straight to the canary
-Service: Hubble only records HTTP metrics for traffic Cilium's Envoy handles,
-and the weighted split only happens there.
+The Canary. Flagger writes podinfo's route from `gatewayRefs`, so the
+`sectionName: https` pin from lesson 4 moves here. The load goes through the
+Gateway, not straight to the canary Service: Hubble only records HTTP metrics
+for traffic Cilium's Envoy handles, and the weighted split only happens there.
+It goes over HTTPS, since plain HTTP only gets the redirect; `hey` sends the
+`-host` name as SNI and skips certificate checks.
 
 **Write `~/repos/personal/kube_local/apps/base/podinfo/canary.yaml`**
 ```yaml
@@ -216,6 +320,7 @@ spec:
     gatewayRefs:
       - name: web
         namespace: gateway
+        sectionName: https
   analysis:
     interval: 30s
     threshold: 3
@@ -225,7 +330,7 @@ spec:
       - name: load
         url: http://loadtester.podinfo/
         metadata:
-          cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} http://cilium-gateway-web.gateway/"
+          cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} https://cilium-gateway-web.gateway/"
 ```
 
 Flagger creates the Services, so podinfo's own is off:
@@ -541,6 +646,7 @@ spec:
     gatewayRefs:
       - name: web
         namespace: gateway
+        sectionName: https
   analysis:
     interval: 30s
     threshold: 3
@@ -550,7 +656,7 @@ spec:
       - name: load
         url: http://loadtester.podinfo/
         metadata:
-          cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} http://cilium-gateway-web.gateway/"
+          cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} https://cilium-gateway-web.gateway/"
 ```
 
 After:
@@ -572,6 +678,7 @@ spec:
     gatewayRefs:
       - name: web
         namespace: gateway
+        sectionName: https
   analysis:
     interval: 30s
     threshold: 3
@@ -590,7 +697,7 @@ spec:
       - name: load
         url: http://loadtester.podinfo/
         metadata:
-          cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} http://cilium-gateway-web.gateway/"
+          cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} https://cilium-gateway-web.gateway/"
 ```
 
 ```sh
@@ -691,13 +798,108 @@ sofka / k9s: `d` on the Canary; `:pods flagger-system`, `l`.
 
 podinfo was the example workload for lessons 2 to 10; nothing after this needs
 it. Flagger stays, and so do the app layers, for the next apps. Git can't hold
-an empty folder, so each keeps a `.gitkeep`:
+an empty folder, so each keeps a `.gitkeep`. podinfo's lines leave the Alert in
+the same commit:
+
+**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+
+Before:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: podinfo }
+    - { kind: OCIRepository, name: "*", namespace: podinfo }
+    - { kind: ImageRepository, name: "*", namespace: podinfo }
+    - { kind: ImagePolicy, name: "*", namespace: podinfo }
+    - { kind: ImageUpdateAutomation, name: "*", namespace: podinfo }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+    - { kind: HelmRelease, name: "*", namespace: flagger-system }
+    - { kind: HelmRepository, name: "*", namespace: flagger-system }
+```
+
+After:
+```yaml
+# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  type: discord
+  username: flux-dev
+  secretRef:
+    name: discord-webhook
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: discord
+  namespace: flux-system
+spec:
+  providerRef:
+    name: discord
+  eventSeverity: error
+  eventMetadata:
+    cluster: dev
+  eventSources:
+    # No namespace: the Alert's own, flux-system
+    - { kind: GitRepository, name: "*" }
+    - { kind: Kustomization, name: "*" }
+    - { kind: HelmRelease, name: "*" }
+    - { kind: OCIRepository, name: "*" }
+    - { kind: HelmRelease, name: "*", namespace: kube-system }
+    - { kind: HelmRepository, name: "*", namespace: kube-system }
+    - { kind: HelmRelease, name: "*", namespace: cert-manager }
+    - { kind: OCIRepository, name: "*", namespace: cert-manager }
+    - { kind: HelmRelease, name: "*", namespace: external-dns }
+    - { kind: HelmRepository, name: "*", namespace: external-dns }
+    - { kind: HelmRelease, name: "*", namespace: monitoring }
+    - { kind: HelmRepository, name: "*", namespace: monitoring }
+    - { kind: HelmRelease, name: "*", namespace: flagger-system }
+    - { kind: HelmRepository, name: "*", namespace: flagger-system }
+```
+
 
 ```sh
 git -C ~/repos/personal/kube_local pull
 git -C ~/repos/personal/kube_local rm -r ~/repos/personal/kube_local/apps/base/podinfo ~/repos/personal/kube_local/apps/dev/podinfo
 touch ~/repos/personal/kube_local/apps/base/.gitkeep ~/repos/personal/kube_local/apps/dev/.gitkeep
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/
+git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/ ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
 git -C ~/repos/personal/kube_local commit -m "Retire podinfo"
 git -C ~/repos/personal/kube_local push
 flux --context k3d-dev reconcile kustomization flux-system --with-source

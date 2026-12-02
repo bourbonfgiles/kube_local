@@ -480,82 +480,93 @@ kubectl --context k3d-dev -n default delete secret test-tls
 `prune` deletes the Certificate. cert-manager leaves the Secret it issued
 behind, so delete that last one by hand.
 
+### 2. Redirect HTTP to HTTPS
+
+The `http` listener still serves every route in plain text. One HTTPRoute
+on it, for `*.${CLUSTER_DOMAIN}`, answers everything with a `301` to HTTPS.
+But a route without `sectionName` attaches to both listeners, and its exact
+hostname beats the redirect's wildcard on `http`. So every app route pins
+`sectionName: https`, here and in every later lesson.
+
+**Write `~/repos/personal/kube_local/infrastructure/base/gateway/redirect.yaml`**
+```yaml
+# ~/repos/personal/kube_local/infrastructure/base/gateway/redirect.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: https-redirect
+  namespace: gateway
+spec:
+  parentRefs:
+    - name: web
+      sectionName: http
+  hostnames: ["*.${CLUSTER_DOMAIN}"]
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+```
+
+**Replace `~/repos/personal/kube_local/apps/base/podinfo/route.yaml`**
+
+Before:
+```yaml
+# ~/repos/personal/kube_local/apps/base/podinfo/route.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: podinfo
+  namespace: podinfo
+spec:
+  parentRefs:
+    - name: web
+      namespace: gateway
+  hostnames: ["podinfo.${CLUSTER_DOMAIN}"]
+  rules:
+    - backendRefs:
+        - name: podinfo
+          port: 9898
+```
+
+After:
+```yaml
+# ~/repos/personal/kube_local/apps/base/podinfo/route.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: podinfo
+  namespace: podinfo
+spec:
+  parentRefs:
+    - name: web
+      namespace: gateway
+      # ── new ──
+      sectionName: https
+      # ── end new ──
+  hostnames: ["podinfo.${CLUSTER_DOMAIN}"]
+  rules:
+    - backendRefs:
+        - name: podinfo
+          port: 9898
+```
+
+```sh
+git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/base/gateway/redirect.yaml ~/repos/personal/kube_local/apps/base/podinfo/route.yaml
+git -C ~/repos/personal/kube_local commit -m "Redirect HTTP to HTTPS"
+git -C ~/repos/personal/kube_local push
+flux --context k3d-dev reconcile kustomization flux-system --with-source
+curl -sI http://podinfo.kube.internal/ | head -3
+```
+
+`301` with `location: https://podinfo.kube.internal/`. Without the pin on
+podinfo's route, the same `curl` gets `200` in plain text.
+
 ## Exercises
 
-1. Redirect HTTP to HTTPS: an HTTPRoute in
-   `~/repos/personal/kube_local/infrastructure/base/gateway/redirect.yaml` with `parentRefs` the Gateway
-   and `sectionName: http`, hostname `*.${CLUSTER_DOMAIN}`, and one rule with a
-   `RequestRedirect` filter (`scheme: https`, `statusCode: 301`). Then give
-   each app route `sectionName: https`, or it still matches plain HTTP too.
-
-   **Answer**
-
-   **Write `~/repos/personal/kube_local/infrastructure/base/gateway/redirect.yaml`**
-   ```yaml
-   # ~/repos/personal/kube_local/infrastructure/base/gateway/redirect.yaml
-   apiVersion: gateway.networking.k8s.io/v1
-   kind: HTTPRoute
-   metadata:
-     name: https-redirect
-     namespace: gateway
-   spec:
-     parentRefs:
-       - name: web
-         sectionName: http
-     hostnames: ["*.${CLUSTER_DOMAIN}"]
-     rules:
-       - filters:
-           - type: RequestRedirect
-             requestRedirect:
-               scheme: https
-               statusCode: 301
-   ```
-
-   **Replace `~/repos/personal/kube_local/apps/base/podinfo/route.yaml`**
-
-   Before:
-   ```yaml
-   # ~/repos/personal/kube_local/apps/base/podinfo/route.yaml
-   apiVersion: gateway.networking.k8s.io/v1
-   kind: HTTPRoute
-   metadata:
-     name: podinfo
-     namespace: podinfo
-   spec:
-     parentRefs:
-       - name: web
-         namespace: gateway
-     hostnames: ["podinfo.${CLUSTER_DOMAIN}"]
-     rules:
-       - backendRefs:
-           - name: podinfo
-             port: 9898
-   ```
-
-   After:
-   ```yaml
-   # ~/repos/personal/kube_local/apps/base/podinfo/route.yaml
-   apiVersion: gateway.networking.k8s.io/v1
-   kind: HTTPRoute
-   metadata:
-     name: podinfo
-     namespace: podinfo
-   spec:
-     parentRefs:
-       - name: web
-         namespace: gateway
-         # ── new ──
-         sectionName: https
-         # ── end new ──
-     hostnames: ["podinfo.${CLUSTER_DOMAIN}"]
-     rules:
-       - backendRefs:
-           - name: podinfo
-             port: 9898
-   ```
-
-2. Rebuild the cluster and bring HTTPS back without trusting anything again.
-3. Harder: give a route the hostname `a.b.kube.internal`. Work out why Zen
+1. Rebuild the cluster and bring HTTPS back without trusting anything again.
+2. Harder: give a route the hostname `a.b.kube.internal`. Work out why Zen
    rejects the certificate, then fix it with a second HTTPS listener for
    `*.b.kube.internal`.
 

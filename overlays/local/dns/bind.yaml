@@ -1,6 +1,6 @@
 # Authoritative DNS for kube.internal, standing in for Route53. ExternalDNS
 # writes records with RFC2136 updates signed by the TSIG key in the
-# "externaldns-tsig" Secret (see kubernetes.md; it's not stored in Git).
+# "externaldns-tsig" Secret, which tsig-secret.sh creates.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -55,14 +55,14 @@ spec:
       # emptyDir; the seed file only needs the SOA and NS records.
       initContainers:
         - name: seed-zone
-          image: docker.io/internetsystemsconsortium/bind9:9.20
+          image: docker.io/internetsystemsconsortium/bind9:9.20@sha256:978201d91548ec63c3b1c1befd5e6a3c9fa127f79f9058fd82d8e3493fe90ce1
           command: ["sh", "-c", "cp /config/kube.internal.zone /var/lib/bind/ && chown bind:bind /var/lib/bind/kube.internal.zone"]
           volumeMounts:
             - { name: config, mountPath: /config }
             - { name: zones, mountPath: /var/lib/bind }
       containers:
         - name: bind
-          image: docker.io/internetsystemsconsortium/bind9:9.20
+          image: docker.io/internetsystemsconsortium/bind9:9.20@sha256:978201d91548ec63c3b1c1befd5e6a3c9fa127f79f9058fd82d8e3493fe90ce1
           args: ["-u", "bind", "-g", "-c", "/etc/bind/named.conf"]
           command: ["/usr/sbin/named"]
           ports:
