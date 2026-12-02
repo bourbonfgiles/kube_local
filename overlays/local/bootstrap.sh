@@ -4,10 +4,12 @@ set -euo pipefail
 
 CLUSTER="${1:-dev}"
 CONTEXT="k3d-${CLUSTER}"
-CILIUM_VERSION="1.20.3"
 GATEWAY_API_VERSION="v1.6.3"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${HERE}/../.."
+
+# Flux owns the release; install the version it would.
+CILIUM_VERSION="$(yq '.spec.chart.spec.version' "${ROOT}/infrastructure/base/cilium/release.yaml")"
 
 # Cilium's operator only enables Gateway API if these CRDs exist when it starts.
 CRDS="https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/${GATEWAY_API_VERSION}/config/crd/standard"

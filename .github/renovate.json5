@@ -1,16 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:best-practices"],
-  "enabledManagers": ["custom.regex"],
+  "enabledManagers": ["flux", "github-actions", "custom.regex"],
+  "flux": {
+    // The default only matches gotk-components.yaml.
+    "managerFilePatterns": ["/^(clusters|infrastructure|apps)/.+\\.ya?ml$/"]
+  },
   "customManagers": [
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/^overlays/local/bootstrap\\.sh$/"],
-      "matchStrings": ["CILIUM_VERSION=\"(?<currentValue>[^\"]+)\""],
-      "datasourceTemplate": "helm",
-      "registryUrlTemplate": "https://helm.cilium.io",
-      "depNameTemplate": "cilium"
-    },
     {
       "customType": "regex",
       "managerFilePatterns": ["/^overlays/local/bootstrap\\.sh$/"],
