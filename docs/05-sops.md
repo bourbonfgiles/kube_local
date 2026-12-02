@@ -323,8 +323,10 @@ kubectl --context k3d-dev -n default get secret demo
   `kubectl --context k3d-dev -n flux-system describe kustomization secrets`
   shows it. In sofka or k9s, `ctrl-z` on `:kustomizations all`; sofka's `X`
   gives the message ([lesson 0](00-tools.md)).
-- `bootstrap.sh` generates a new TSIG key for each new cluster. After a
-  rebuild BIND has a key Git doesn't; redo step 4 and push.
+- After a rebuild, `bootstrap.sh` gives BIND the TSIG key from
+  `~/repos/personal/kube_local/secrets/dev/external-dns-tsig.yaml`, so BIND
+  and ExternalDNS agree. If sops can't decrypt it (keyring locked, key lost),
+  it says so and makes a new key; then redo step 4's TSIG block and push.
 - `sops --encrypt` on a file that's already encrypted fails; `sops` (edit) is
   for changing one.
 - An empty file under `secrets/` means an encrypt failed, usually because

@@ -52,7 +52,8 @@ overlays/local/               Everything that only exists because this is k3d.
   bootstrap.sh                Gateway API CRDs, Cilium, LB pool, local DNS.
   lb-ipam.yaml                LoadBalancer IP pool on the k3d node network.
   dns/bind.yaml               BIND serving kube.internal (stand-in for Route53).
-  dns/tsig-secret.sh          TSIG key BIND accepts updates with. Never in Git.
+  dns/tsig-secret.sh          TSIG key BIND accepts updates with: Git's (SOPS) if it
+                              decrypts, else a new one. Never in Git in plain text.
   dns/coredns-custom.yaml     Pods resolve kube.internal through BIND.
 clusters/, infrastructure/,   What Flux applies, in layers.
   apps/

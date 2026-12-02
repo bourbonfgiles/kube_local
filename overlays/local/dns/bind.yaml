@@ -1,6 +1,6 @@
 # Authoritative DNS for kube.internal, standing in for Route53. ExternalDNS
 # writes records with RFC2136 updates signed by the TSIG key in the
-# "externaldns-tsig" Secret (see kubernetes.md; it's not stored in Git).
+# "externaldns-tsig" Secret, which tsig-secret.sh creates.
 apiVersion: v1
 kind: Namespace
 metadata:
