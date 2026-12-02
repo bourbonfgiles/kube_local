@@ -294,9 +294,12 @@ spec:
         namespace: flagger-system
 ```
 
-The Canary. The load goes through the Gateway, not straight to the canary
-Service: Hubble only records HTTP metrics for traffic Cilium's Envoy handles,
-and the weighted split only happens there.
+The Canary. Flagger writes podinfo's route from `gatewayRefs`, so the
+`sectionName: https` pin from lesson 4 moves here. The load goes through the
+Gateway, not straight to the canary Service: Hubble only records HTTP metrics
+for traffic Cilium's Envoy handles, and the weighted split only happens there.
+It goes over HTTPS, since plain HTTP only gets the redirect; `hey` sends the
+`-host` name as SNI and skips certificate checks.
 
 **Write `~/repos/personal/kube_local/apps/base/podinfo/canary.yaml`**
 ```yaml
@@ -317,6 +320,7 @@ spec:
     gatewayRefs:
       - name: web
         namespace: gateway
+        sectionName: https
   analysis:
     interval: 30s
     threshold: 3
@@ -326,7 +330,7 @@ spec:
       - name: load
         url: http://loadtester.podinfo/
         metadata:
-          cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} http://cilium-gateway-web.gateway/"
+          cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} https://cilium-gateway-web.gateway/"
 ```
 
 Flagger creates the Services, so podinfo's own is off:
@@ -642,6 +646,7 @@ spec:
     gatewayRefs:
       - name: web
         namespace: gateway
+        sectionName: https
   analysis:
     interval: 30s
     threshold: 3
@@ -651,7 +656,7 @@ spec:
       - name: load
         url: http://loadtester.podinfo/
         metadata:
-          cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} http://cilium-gateway-web.gateway/"
+          cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} https://cilium-gateway-web.gateway/"
 ```
 
 After:
@@ -673,6 +678,7 @@ spec:
     gatewayRefs:
       - name: web
         namespace: gateway
+        sectionName: https
   analysis:
     interval: 30s
     threshold: 3
@@ -691,7 +697,7 @@ spec:
       - name: load
         url: http://loadtester.podinfo/
         metadata:
-          cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} http://cilium-gateway-web.gateway/"
+          cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} https://cilium-gateway-web.gateway/"
 ```
 
 ```sh

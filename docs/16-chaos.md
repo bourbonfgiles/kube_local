@@ -160,6 +160,7 @@ spec:
   parentRefs:
     - name: web
       namespace: gateway
+      sectionName: https
   hostnames: ["chaos.${CLUSTER_DOMAIN}"]
   rules:
     - backendRefs:

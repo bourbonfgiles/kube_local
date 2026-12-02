@@ -173,6 +173,7 @@ spec:
   parentRefs:
     - name: web
       namespace: gateway
+      sectionName: https
   hostnames: ["otel.${CLUSTER_DOMAIN}"]
   rules:
     - backendRefs:
@@ -354,6 +355,7 @@ spec:
   parentRefs:
     - name: web
       namespace: gateway
+      sectionName: https
   hostnames: ["otel.${CLUSTER_DOMAIN}"]
   rules:
     - backendRefs:
@@ -373,6 +375,7 @@ spec:
   parentRefs:
     - name: web
       namespace: gateway
+      sectionName: https
   hostnames: ["otel.${CLUSTER_DOMAIN}"]
   rules:
     - backendRefs:
@@ -389,6 +392,7 @@ spec:
   parentRefs:
     - name: web
       namespace: gateway
+      sectionName: http
   hostnames: ["jaeger.otel.${CLUSTER_DOMAIN}"]
   rules:
     - backendRefs:
@@ -407,8 +411,9 @@ curl -s -o /dev/null -w '%{http_code}\n' http://jaeger.otel.kube.internal/jaeger
 ```
 
 `200` once ExternalDNS has the name. `/` on its own 404s: the base path stays
-`/jaeger/ui` unless you change it in values. It's plain HTTP: the wildcard
-certificate covers one level, not `*.otel.kube.internal` (lesson 4). Exercise
+`/jaeger/ui` unless you change it in values. It's plain HTTP, pinned to the
+`http` listener on purpose: the wildcard certificate covers one level, not
+`*.otel.kube.internal` (lesson 4), so on `https` Zen would reject it. Exercise
 4 fixes that.
 
 ### More load
@@ -523,13 +528,89 @@ then remove it for the chart's 5.
        # ── end new ──
    ```
 
-   The Jaeger route has no `sectionName`, so it attaches to the new listener
-   by itself. If you pinned routes to `sectionName: https` (lesson 4,
-   exercise 1), change Jaeger's to `https-otel`.
+   Move the Jaeger route from `http` to the new listener. Plain HTTP for
+   `jaeger.otel` then gets the redirect: Gateway API wildcards match any
+   depth, so the redirect's `*.${CLUSTER_DOMAIN}` covers it.
+
+   **Replace `~/repos/personal/kube_local/apps/base/otel-demo/route.yaml`**
+
+   Before:
+   ```yaml
+   # ~/repos/personal/kube_local/apps/base/otel-demo/route.yaml
+   apiVersion: gateway.networking.k8s.io/v1
+   kind: HTTPRoute
+   metadata:
+     name: otel
+     namespace: otel-demo
+   spec:
+     parentRefs:
+       - name: web
+         namespace: gateway
+         sectionName: https
+     hostnames: ["otel.${CLUSTER_DOMAIN}"]
+     rules:
+       - backendRefs:
+           - name: frontend-proxy
+             port: 8080
+   ---
+   apiVersion: gateway.networking.k8s.io/v1
+   kind: HTTPRoute
+   metadata:
+     name: jaeger
+     namespace: otel-demo
+   spec:
+     parentRefs:
+       - name: web
+         namespace: gateway
+         sectionName: http
+     hostnames: ["jaeger.otel.${CLUSTER_DOMAIN}"]
+     rules:
+       - backendRefs:
+           - name: jaeger
+             port: 16686
+   ```
+
+   After:
+   ```yaml
+   # ~/repos/personal/kube_local/apps/base/otel-demo/route.yaml
+   apiVersion: gateway.networking.k8s.io/v1
+   kind: HTTPRoute
+   metadata:
+     name: otel
+     namespace: otel-demo
+   spec:
+     parentRefs:
+       - name: web
+         namespace: gateway
+         sectionName: https
+     hostnames: ["otel.${CLUSTER_DOMAIN}"]
+     rules:
+       - backendRefs:
+           - name: frontend-proxy
+             port: 8080
+   ---
+   apiVersion: gateway.networking.k8s.io/v1
+   kind: HTTPRoute
+   metadata:
+     name: jaeger
+     namespace: otel-demo
+   spec:
+     parentRefs:
+       - name: web
+         namespace: gateway
+         # ── new ──
+         sectionName: https-otel
+         # ── end new ──
+     hostnames: ["jaeger.otel.${CLUSTER_DOMAIN}"]
+     rules:
+       - backendRefs:
+           - name: jaeger
+             port: 16686
+   ```
 
    ```sh
    git -C ~/repos/personal/kube_local pull
-   git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/base/gateway/gateway.yaml
+   git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/base/gateway/gateway.yaml ~/repos/personal/kube_local/apps/base/otel-demo/route.yaml
    git -C ~/repos/personal/kube_local commit -m "Gateway: HTTPS listener for *.otel"
    git -C ~/repos/personal/kube_local push
    flux --context k3d-dev reconcile kustomization infra-base --with-source
@@ -537,11 +618,12 @@ then remove it for the chart's 5.
    echo | openssl s_client -connect jaeger.otel.kube.internal:443 \
      -servername jaeger.otel.kube.internal 2>/dev/null | openssl x509 -noout -ext subjectAltName
    curl -s -o /dev/null -w '%{http_code}\n' https://jaeger.otel.kube.internal/jaeger/ui/
+   curl -s -o /dev/null -w '%{http_code}\n' http://jaeger.otel.kube.internal/jaeger/ui/
    ```
 
-   Two Certificates, `wildcard-tls` and `otel-wildcard-tls`. Both listeners
-   share port 443, and Envoy picks the certificate from the SNI, the most
-   specific hostname winning. Then open
+   Two Certificates, `wildcard-tls` and `otel-wildcard-tls`, then `200` over
+   HTTPS and `301` over HTTP. Both listeners share port 443, and Envoy picks
+   the certificate from the SNI, the most specific hostname winning. Then open
    <https://jaeger.otel.kube.internal/jaeger/ui/> in Zen.
 5. Harder: lock the namespace down with CiliumNetworkPolicies, one service at a
    time, using Hubble to see what each one needs. Allow the `ingress` entity
