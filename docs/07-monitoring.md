@@ -358,9 +358,9 @@ data:
 ```
 
 `labelsContext` adds who-talked-to-whom labels to the HTTP metrics; lesson
-10's canary checks need them. `~/repos/personal/kube_local/cilium/values.yaml` gets the same new lines,
-so `bootstrap.sh` stays in step (lesson 2). And make Cilium wait for the
-CRDs:
+10's canary checks need them. `bootstrap.sh` reads this ConfigMap too, and on
+a new cluster leaves the ServiceMonitors off until the CRDs exist. And make
+Cilium wait for the CRDs:
 
 **Replace `~/repos/personal/kube_local/infrastructure/base/cilium/release.yaml`**
 
@@ -420,7 +420,7 @@ spec:
 ### 5. Push and watch
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/cilium/ ~/repos/personal/kube_local/infrastructure/ ~/repos/personal/kube_local/secrets/
+git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/ ~/repos/personal/kube_local/secrets/
 git -C ~/repos/personal/kube_local commit -m "Monitoring with Flux"
 git -C ~/repos/personal/kube_local push
 flux --context k3d-dev reconcile kustomization flux-system --with-source

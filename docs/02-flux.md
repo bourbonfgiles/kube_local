@@ -510,8 +510,8 @@ release name and namespace takes that release over, so Flux owns the CNI.
 | `~/repos/personal/kube_local/clusters/dev/infrastructure.yaml` | Add Kustomization `infra-dev` |
 | `~/repos/personal/kube_local/infrastructure/base/cilium/source.yaml` | HelmRepository `cilium` in `kube-system`, `url: https://helm.cilium.io` |
 | `~/repos/personal/kube_local/infrastructure/base/cilium/release.yaml` | HelmRelease `cilium` in `kube-system`, `chart.spec.version: 1.20.3`, `valuesFrom` `cilium-values-base`, then `cilium-values-${CLUSTER_NAME}` |
-| `~/repos/personal/kube_local/infrastructure/base/cilium/values.yaml` | ConfigMap `cilium-values-base`: the contents of `~/repos/personal/kube_local/cilium/values.yaml` |
-| `~/repos/personal/kube_local/infrastructure/dev/cilium/values.yaml` | ConfigMap `cilium-values-dev`: the contents of `~/repos/personal/kube_local/overlays/local/cilium-values.yaml`, plus `k8sServiceHost` |
+| `~/repos/personal/kube_local/infrastructure/base/cilium/values.yaml` | ConfigMap `cilium-values-base`: settings you'd also use on EKS |
+| `~/repos/personal/kube_local/infrastructure/dev/cilium/values.yaml` | ConfigMap `cilium-values-dev`: k3d-only settings, plus `k8sServiceHost` |
 
 **Replace `~/repos/personal/kube_local/clusters/dev/infrastructure.yaml`**
 
@@ -682,9 +682,8 @@ data:
       mode: kubernetes
 ```
 
-The ConfigMaps hold `~/repos/personal/kube_local/cilium/values.yaml` and
-`~/repos/personal/kube_local/overlays/local/cilium-values.yaml` unchanged, plus
-`k8sServiceHost`, which `bootstrap.sh` passes with `--set` and Flux can't.
+The ConfigMaps hold what `bootstrap.sh` installed. `k8sServiceHost` is
+written out because `bootstrap.sh` passes it with `--set` and Flux can't.
 
 1. Compare what's installed with what you're about to commit. The two
    ConfigMaps merged must give exactly this:
@@ -702,20 +701,23 @@ The ConfigMaps hold `~/repos/personal/kube_local/cilium/values.yaml` and
    `cilium` upgrades to the same values, and
    `helm --kube-context k3d-dev history cilium -n kube-system` shows a new
    revision. sofka / k9s: `:helmreleases kube-system`
-3. From now on the ConfigMaps are the truth. `bootstrap.sh` still installs
-   Cilium from the original two files on a fresh cluster, before Flux exists,
-   so keep them identical.
+3. From now on the ConfigMaps are the truth. `bootstrap.sh` reads them, and
+   the chart version from `release.yaml`, so a fresh cluster starts with what
+   Flux would install. Nothing else holds Cilium's values.
 
 > [!WARNING]
 > Wrong Cilium values take the cluster network down, and with it Flux's
-> ability to fix them. If it goes wrong:
+> ability to fix them. `bootstrap.sh` installs the values in your clone, so
+> fix Git first. If the bad change is your last commit:
 >
 > ```sh
 > flux --context k3d-dev suspend helmrelease cilium -n kube-system
+> git -C ~/repos/personal/kube_local revert --no-edit HEAD
 > ~/repos/personal/kube_local/overlays/local/bootstrap.sh
+> git -C ~/repos/personal/kube_local push
 > ```
 >
-> Fix the values in Git and push, then hand Cilium back to Flux:
+> Then hand Cilium back to Flux:
 >
 > ```sh
 > flux --context k3d-dev resume helmrelease cilium -n kube-system

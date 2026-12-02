@@ -48,10 +48,8 @@ Git and applied by Flux, following [docs/](docs/README.md).
 ## Contents
 
 ```
-cilium/values.yaml            Cilium settings you'd also use on EKS.
 overlays/local/               Everything that only exists because this is k3d.
   bootstrap.sh                Gateway API CRDs, Cilium, LB pool, local DNS.
-  cilium-values.yaml          k3d-only Cilium settings.
   lb-ipam.yaml                LoadBalancer IP pool on the k3d node network.
   dns/bind.yaml               BIND serving kube.internal (stand-in for Route53).
   dns/tsig-secret.sh          TSIG key BIND accepts updates with. Never in Git.
@@ -65,8 +63,9 @@ docs/                         Lessons: what to install next, by hand then with F
 .github/workflows/            Runs validate.sh on pull requests and on master.
 ```
 
-Helm merges `cilium/values.yaml` then `overlays/local/cilium-values.yaml`. No
-Kustomize.
+`bootstrap.sh` installs Cilium with the version and values Flux uses: the
+HelmRelease's pin and the `values.yaml` of its two ConfigMaps, base then dev.
+No Kustomize.
 
 ## Usage
 
@@ -83,7 +82,7 @@ kube-create
 ```mermaid
 flowchart LR
   empty["Empty cluster<br/>nodes NotReady"] --> crds["Gateway API CRDs"]
-  crds --> cilium["Cilium<br/>base + local values"]
+  crds --> cilium["Cilium<br/>Flux's version and values"]
   cilium --> ready["Nodes Ready<br/>LB pool applied"]
   ready --> dns["TSIG key + BIND<br/>kube.internal"]
   dns --> handoff["Ready for Flux"]
@@ -109,14 +108,16 @@ flowchart LR
 
 ### Cilium settings
 
-Base (`cilium/values.yaml`): `kubeProxyReplacement: true`,
-`gatewayAPI.enabled: true`, Hubble relay and UI, `bpf.monitorAggregation: none`.
+Base (`infrastructure/base/cilium/values.yaml`): `kubeProxyReplacement: true`,
+`gatewayAPI.enabled: true`, Hubble relay, UI and metrics,
+`bpf.monitorAggregation: none`, Prometheus metrics and ServiceMonitors.
+`bootstrap.sh` turns the ServiceMonitors off until their CRDs exist.
 
-Local (`overlays/local/cilium-values.yaml`):
+Local (`infrastructure/dev/cilium/values.yaml`):
 
 | Setting | Why |
 | --- | --- |
-| `k8sServicePort: 6443`; `bootstrap.sh` sets `k8sServiceHost` to `<context>-serverlb` | No kube-proxy, so Cilium needs the API server address directly. |
+| `k8sServiceHost: k3d-dev-serverlb`, `k8sServicePort: 6443`; `bootstrap.sh` sets the host from the context | No kube-proxy, so Cilium needs the API server address directly. |
 | `routingMode: tunnel`, vxlan | k3d doesn't install pod CIDR routes on nodes. |
 | `l2announcements.enabled` | Stands in for a cloud load balancer, with `lb-ipam.yaml`. |
 | `cgroup.autoMount.enabled: false`, `cgroup.hostRoot: /sys/fs/cgroup` | k3d nodes don't propagate mounts; without this, ClusterIPs fail with `network is unreachable`. |

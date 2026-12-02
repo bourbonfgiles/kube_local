@@ -17,6 +17,24 @@ for crd in gatewayclasses gateways httproutes referencegrants grpcroutes backend
   kubectl --context "${CONTEXT}" apply --server-side -f "${CRDS}/gateway.networking.k8s.io_${crd}.yaml"
 done
 
+# The same values Flux merges: its two ConfigMaps, base then cluster.
+VALUES="$(mktemp -d)"
+trap 'rm -rf "${VALUES}"' EXIT
+for layer in base "${CLUSTER}"; do
+  yq '.data["values.yaml"]' "${ROOT}/infrastructure/${layer}/cilium/values.yaml" >"${VALUES}/${layer}.yaml"
+done
+
+# The ServiceMonitors need the monitoring CRDs, which Flux installs later.
+# Flux turns them back on.
+NO_MONITORS=()
+if ! kubectl --context "${CONTEXT}" get crd servicemonitors.monitoring.coreos.com >/dev/null 2>&1; then
+  NO_MONITORS=(
+    --set hubble.metrics.serviceMonitor.enabled=false
+    --set prometheus.serviceMonitor.enabled=false
+    --set operator.prometheus.serviceMonitor.enabled=false
+  )
+fi
+
 helm repo add cilium https://helm.cilium.io >/dev/null
 helm repo update cilium >/dev/null
 
@@ -24,9 +42,10 @@ helm upgrade --install cilium cilium/cilium \
   --kube-context "${CONTEXT}" \
   --version "${CILIUM_VERSION}" \
   --namespace kube-system \
-  --values "${ROOT}/cilium/values.yaml" \
-  --values "${HERE}/cilium-values.yaml" \
-  --set k8sServiceHost="${CONTEXT}-serverlb"
+  --values "${VALUES}/base.yaml" \
+  --values "${VALUES}/${CLUSTER}.yaml" \
+  --set k8sServiceHost="${CONTEXT}-serverlb" \
+  ${NO_MONITORS[@]+"${NO_MONITORS[@]}"}
 
 cilium status --context "${CONTEXT}" --wait --wait-duration 10m
 kubectl --context "${CONTEXT}" wait --for=condition=Ready nodes --all --timeout=5m

@@ -101,7 +101,8 @@ The reasoning is in [ADR 0004](adr/0004-istio-ambient.md).
 > [!WARNING]
 > Wrong Cilium values take the network down, and Flux with it. The recovery
 > is the one from lesson 2's **Hand Cilium to Flux**: suspend the
-> HelmRelease, rerun `bootstrap.sh`, fix Git, resume.
+> HelmRelease, fix the values in Git, rerun `bootstrap.sh`, push, resume.
+> `bootstrap.sh` installs the values in your clone, so Git comes first.
 
 ## Requirements
 
