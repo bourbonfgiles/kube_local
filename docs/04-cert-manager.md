@@ -3,6 +3,12 @@
 > You end up with: an HTTPS listener on the Gateway, a certificate for
 > `*.kube.internal` renewed automatically, and Zen showing a padlock.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 cert-manager is a controller that gets certificates and keeps them renewed.
@@ -99,15 +105,15 @@ That ordering, chart before issuer, is what Flux needs a separate layer for.
 
 | Kind | Name | File |
 | --- | --- | --- |
-| Namespace | `cert-manager` | `~/repos/personal/kube_local/infrastructure/base/cert-manager/namespace.yaml` |
-| OCIRepository | `cert-manager` | `~/repos/personal/kube_local/infrastructure/base/cert-manager/source.yaml` |
-| HelmRelease | `cert-manager` | `~/repos/personal/kube_local/infrastructure/base/cert-manager/release.yaml` |
-| ConfigMap | `cert-manager-values-base` | `~/repos/personal/kube_local/infrastructure/base/cert-manager/values.yaml` |
+| Namespace | `cert-manager` | `infrastructure/base/cert-manager/namespace.yaml` |
+| OCIRepository | `cert-manager` | `infrastructure/base/cert-manager/source.yaml` |
+| HelmRelease | `cert-manager` | `infrastructure/base/cert-manager/release.yaml` |
+| ConfigMap | `cert-manager-values-base` | `infrastructure/base/cert-manager/values.yaml` |
 | Secret | `local-ca` | By hand; lesson 5 puts it in Git encrypted |
-| Kustomization | `infra-dev-config` | `~/repos/personal/kube_local/clusters/dev/infrastructure.yaml` |
-| ClusterIssuer | `local-ca` | `~/repos/personal/kube_local/infrastructure/dev-config/cert-manager/cluster-issuer.yaml` |
-| Variable `CLUSTER_ISSUER` | on `infra-base` | `~/repos/personal/kube_local/clusters/dev/infrastructure.yaml` |
-| Gateway, extended | `gateway/web` | `~/repos/personal/kube_local/infrastructure/base/gateway/gateway.yaml` |
+| Kustomization | `infra-dev-config` | `clusters/dev/infrastructure.yaml` |
+| ClusterIssuer | `local-ca` | `infrastructure/dev-config/cert-manager/cluster-issuer.yaml` |
+| Variable `CLUSTER_ISSUER` | on `infra-base` | `clusters/dev/infrastructure.yaml` |
+| Gateway, extended | `gateway/web` | `infrastructure/base/gateway/gateway.yaml` |
 
 ### 1. The chart
 
@@ -115,21 +121,21 @@ Nothing about it is k3d-specific, so it's all in `base/` and the HelmRelease
 reads only the base ConfigMap.
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/infrastructure/base/cert-manager
+mkdir -p infrastructure/base/cert-manager
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/cert-manager/namespace.yaml`**
+**Write `infrastructure/base/cert-manager/namespace.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/cert-manager/namespace.yaml
+# infrastructure/base/cert-manager/namespace.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
   name: cert-manager
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/cert-manager/source.yaml`**
+**Write `infrastructure/base/cert-manager/source.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/cert-manager/source.yaml
+# infrastructure/base/cert-manager/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
@@ -145,9 +151,9 @@ spec:
     operation: copy
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/cert-manager/release.yaml`**
+**Write `infrastructure/base/cert-manager/release.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/cert-manager/release.yaml
+# infrastructure/base/cert-manager/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -163,9 +169,9 @@ spec:
       name: cert-manager-values-base
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/cert-manager/values.yaml`**
+**Write `infrastructure/base/cert-manager/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/cert-manager/values.yaml
+# infrastructure/base/cert-manager/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -184,9 +190,9 @@ data:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/
-git -C ~/repos/personal/kube_local commit -m "cert-manager with Flux"
-git -C ~/repos/personal/kube_local push
+git add infrastructure/
+git commit -m "cert-manager with Flux"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmreleases -n cert-manager -w
 ```
@@ -209,11 +215,11 @@ for. So add a third layer. The issuer itself is this cluster's (EKS would use
 ACME), so the Gateway in base names it through a new variable,
 `CLUSTER_ISSUER`:
 
-**Replace `~/repos/personal/kube_local/clusters/dev/infrastructure.yaml`**
+**Replace `clusters/dev/infrastructure.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/clusters/dev/infrastructure.yaml
+# clusters/dev/infrastructure.yaml
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -251,7 +257,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/clusters/dev/infrastructure.yaml
+# clusters/dev/infrastructure.yaml
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -312,12 +318,12 @@ The issuer. A `ClusterIssuer` reads its Secret from cert-manager's own
 namespace:
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/infrastructure/dev-config/cert-manager
+mkdir -p infrastructure/dev-config/cert-manager
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/dev-config/cert-manager/cluster-issuer.yaml`**
+**Write `infrastructure/dev-config/cert-manager/cluster-issuer.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/cert-manager/cluster-issuer.yaml
+# infrastructure/dev-config/cert-manager/cluster-issuer.yaml
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
@@ -332,11 +338,11 @@ spec:
 It stays in base: every cluster has an HTTPS Gateway. The hostname and issuer
 are the cluster's, so they're variables.
 
-**Replace `~/repos/personal/kube_local/infrastructure/base/gateway/gateway.yaml`**
+**Replace `infrastructure/base/gateway/gateway.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/gateway/gateway.yaml
+# infrastructure/base/gateway/gateway.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -360,7 +366,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/gateway/gateway.yaml
+# infrastructure/base/gateway/gateway.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -405,9 +411,9 @@ from the listener.
 ### 5. Push and check
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/clusters/ ~/repos/personal/kube_local/infrastructure/
-git -C ~/repos/personal/kube_local commit -m "HTTPS on the Gateway"
-git -C ~/repos/personal/kube_local push
+git add clusters/ infrastructure/
+git commit -m "HTTPS on the Gateway"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get clusterissuers
 kubectl --context k3d-dev get certificates -n gateway -w
@@ -426,9 +432,9 @@ A throwaway Certificate, in Git like everything else, removed at the end. It
 needs cert-manager's CRDs, so it goes in `infra-dev-config`. New or changed
 lines sit between `# ── new ──` and `# ── end new ──`.
 
-**Write `~/repos/personal/kube_local/infrastructure/dev-config/cert-manager/test-certificate.yaml`**
+**Write `infrastructure/dev-config/cert-manager/test-certificate.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/cert-manager/test-certificate.yaml
+# infrastructure/dev-config/cert-manager/test-certificate.yaml
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -445,9 +451,9 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/dev-config/cert-manager/test-certificate.yaml
-git -C ~/repos/personal/kube_local commit -m "cert-manager: test certificate"
-git -C ~/repos/personal/kube_local push
+git add infrastructure/dev-config/cert-manager/test-certificate.yaml
+git commit -m "cert-manager: test certificate"
+git push
 flux --context k3d-dev reconcile kustomization infra-dev-config --with-source
 kubectl --context k3d-dev -n default get secret test-tls -o jsonpath='{.data.tls\.crt}' \
   | base64 -d | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
@@ -469,9 +475,9 @@ Each row is one commit, then its revert. What happens is the point; try any you 
 ### 1. Remove it
 
 ```sh
-git -C ~/repos/personal/kube_local rm ~/repos/personal/kube_local/infrastructure/dev-config/cert-manager/test-certificate.yaml
-git -C ~/repos/personal/kube_local commit -m "cert-manager: drop the test certificate"
-git -C ~/repos/personal/kube_local push
+git rm infrastructure/dev-config/cert-manager/test-certificate.yaml
+git commit -m "cert-manager: drop the test certificate"
+git push
 flux --context k3d-dev reconcile kustomization infra-dev-config --with-source
 kubectl --context k3d-dev -n default get certificates
 kubectl --context k3d-dev -n default delete secret test-tls
@@ -488,9 +494,9 @@ But a route without `sectionName` attaches to both listeners, and its exact
 hostname beats the redirect's wildcard on `http`. So every app route pins
 `sectionName: https`, here and in every later lesson.
 
-**Write `~/repos/personal/kube_local/infrastructure/base/gateway/redirect.yaml`**
+**Write `infrastructure/base/gateway/redirect.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/gateway/redirect.yaml
+# infrastructure/base/gateway/redirect.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -509,11 +515,11 @@ spec:
             statusCode: 301
 ```
 
-**Replace `~/repos/personal/kube_local/apps/base/podinfo/route.yaml`**
+**Replace `apps/base/podinfo/route.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/route.yaml
+# apps/base/podinfo/route.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -532,7 +538,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/route.yaml
+# apps/base/podinfo/route.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -553,9 +559,9 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/base/gateway/redirect.yaml ~/repos/personal/kube_local/apps/base/podinfo/route.yaml
-git -C ~/repos/personal/kube_local commit -m "Redirect HTTP to HTTPS"
-git -C ~/repos/personal/kube_local push
+git add infrastructure/base/gateway/redirect.yaml apps/base/podinfo/route.yaml
+git commit -m "Redirect HTTP to HTTPS"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 curl -sI http://podinfo.kube.internal/ | head -3
 ```

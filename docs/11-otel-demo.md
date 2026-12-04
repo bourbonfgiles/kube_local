@@ -4,6 +4,12 @@
 > traceable from the browser through gRPC calls and a Kafka hop, and the same
 > calls visible in Hubble.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 The OpenTelemetry community's demo shop. It exists to show a realistic
@@ -70,13 +76,13 @@ kubectl --context k3d-dev apply -f route.yaml
 
 | Kind | Name | File |
 | --- | --- | --- |
-| Namespace | `otel-demo` | `~/repos/personal/kube_local/apps/base/otel-demo/namespace.yaml` |
-| HelmRepository | `open-telemetry` | `~/repos/personal/kube_local/apps/base/otel-demo/source.yaml` |
-| HelmRelease | `otel-demo` | `~/repos/personal/kube_local/apps/base/otel-demo/release.yaml` |
-| ConfigMap | `otel-demo-values-base` | `~/repos/personal/kube_local/apps/base/otel-demo/values.yaml` |
-| ConfigMap | `otel-demo-values-dev` | `~/repos/personal/kube_local/apps/dev/otel-demo/values.yaml` |
-| HTTPRoute | `otel` | `~/repos/personal/kube_local/apps/base/otel-demo/route.yaml` |
-| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: `otel-demo` |
+| Namespace | `otel-demo` | `apps/base/otel-demo/namespace.yaml` |
+| HelmRepository | `open-telemetry` | `apps/base/otel-demo/source.yaml` |
+| HelmRelease | `otel-demo` | `apps/base/otel-demo/release.yaml` |
+| ConfigMap | `otel-demo-values-base` | `apps/base/otel-demo/values.yaml` |
+| ConfigMap | `otel-demo-values-dev` | `apps/dev/otel-demo/values.yaml` |
+| HTTPRoute | `otel` | `apps/base/otel-demo/route.yaml` |
+| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: `otel-demo` |
 
 ### 1. The demo
 
@@ -84,21 +90,21 @@ Values you'd keep anywhere (components off, resources) go in base; hostnames,
 root URLs and load in local. Both start empty: the chart's defaults.
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/apps/base/otel-demo ~/repos/personal/kube_local/apps/dev/otel-demo
+mkdir -p apps/base/otel-demo apps/dev/otel-demo
 ```
 
-**Write `~/repos/personal/kube_local/apps/base/otel-demo/namespace.yaml`**
+**Write `apps/base/otel-demo/namespace.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/otel-demo/namespace.yaml
+# apps/base/otel-demo/namespace.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
   name: otel-demo
 ```
 
-**Write `~/repos/personal/kube_local/apps/base/otel-demo/source.yaml`**
+**Write `apps/base/otel-demo/source.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/otel-demo/source.yaml
+# apps/base/otel-demo/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
@@ -109,9 +115,9 @@ spec:
   url: https://open-telemetry.github.io/opentelemetry-helm-charts
 ```
 
-**Write `~/repos/personal/kube_local/apps/base/otel-demo/release.yaml`**
+**Write `apps/base/otel-demo/release.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/otel-demo/release.yaml
+# apps/base/otel-demo/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -133,9 +139,9 @@ spec:
       name: otel-demo-values-${CLUSTER_NAME}
 ```
 
-**Write `~/repos/personal/kube_local/apps/base/otel-demo/values.yaml`**
+**Write `apps/base/otel-demo/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/otel-demo/values.yaml
+# apps/base/otel-demo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -147,9 +153,9 @@ data:
   values.yaml: "{}"
 ```
 
-**Write `~/repos/personal/kube_local/apps/dev/otel-demo/values.yaml`**
+**Write `apps/dev/otel-demo/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/otel-demo/values.yaml
+# apps/dev/otel-demo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -161,9 +167,9 @@ data:
   values.yaml: "{}"
 ```
 
-**Write `~/repos/personal/kube_local/apps/base/otel-demo/route.yaml`**
+**Write `apps/base/otel-demo/route.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/otel-demo/route.yaml
+# apps/base/otel-demo/route.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -183,11 +189,11 @@ spec:
 
 And its namespace in the Alert:
 
-**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+**Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -230,7 +236,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -278,10 +284,10 @@ spec:
 ### 2. Push and watch it come up
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/ ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
-git -C ~/repos/personal/kube_local commit -m "OpenTelemetry demo"
-git -C ~/repos/personal/kube_local push
+git pull
+git add apps/ infrastructure/dev-config/flux/notifications.yaml
+git commit -m "OpenTelemetry demo"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get pods -n otel-demo -w
 ```
@@ -341,11 +347,11 @@ Jaeger's Service is `jaeger`, port `16686`, and it serves under `/jaeger/ui`
 because the chart sets that base path for the proxy. A second route in the
 same file, kept from here on:
 
-**Replace `~/repos/personal/kube_local/apps/base/otel-demo/route.yaml`**
+**Replace `apps/base/otel-demo/route.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/otel-demo/route.yaml
+# apps/base/otel-demo/route.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -365,7 +371,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/otel-demo/route.yaml
+# apps/base/otel-demo/route.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -402,10 +408,10 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/base/otel-demo/route.yaml
-git -C ~/repos/personal/kube_local commit -m "otel-demo: Jaeger route"
-git -C ~/repos/personal/kube_local push
+git pull
+git add apps/base/otel-demo/route.yaml
+git commit -m "otel-demo: Jaeger route"
+git push
 flux --context k3d-dev reconcile kustomization apps-base --with-source
 curl -s -o /dev/null -w '%{http_code}\n' http://jaeger.otel.kube.internal/jaeger/ui/
 ```
@@ -419,7 +425,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://jaeger.otel.kube.internal/jaeger
 ### More load
 
 `LOCUST_USERS: "50"` under `components.load-generator.envOverrides` in
-`~/repos/personal/kube_local/apps/dev/otel-demo/values.yaml`: more traffic everywhere. One commit,
+`apps/dev/otel-demo/values.yaml`: more traffic everywhere. One commit,
 then remove it for the chart's 5.
 
 ## Exercises
@@ -439,11 +445,11 @@ then remove it for the chart's 5.
 
    **Answer**
 
-   **Replace `~/repos/personal/kube_local/infrastructure/base/gateway/gateway.yaml`**
+   **Replace `infrastructure/base/gateway/gateway.yaml`**
 
    Before:
    ```yaml
-   # ~/repos/personal/kube_local/infrastructure/base/gateway/gateway.yaml
+   # infrastructure/base/gateway/gateway.yaml
    apiVersion: v1
    kind: Namespace
    metadata:
@@ -480,7 +486,7 @@ then remove it for the chart's 5.
 
    After:
    ```yaml
-   # ~/repos/personal/kube_local/infrastructure/base/gateway/gateway.yaml
+   # infrastructure/base/gateway/gateway.yaml
    apiVersion: v1
    kind: Namespace
    metadata:
@@ -532,11 +538,11 @@ then remove it for the chart's 5.
    `jaeger.otel` then gets the redirect: Gateway API wildcards match any
    depth, so the redirect's `*.${CLUSTER_DOMAIN}` covers it.
 
-   **Replace `~/repos/personal/kube_local/apps/base/otel-demo/route.yaml`**
+   **Replace `apps/base/otel-demo/route.yaml`**
 
    Before:
    ```yaml
-   # ~/repos/personal/kube_local/apps/base/otel-demo/route.yaml
+   # apps/base/otel-demo/route.yaml
    apiVersion: gateway.networking.k8s.io/v1
    kind: HTTPRoute
    metadata:
@@ -572,7 +578,7 @@ then remove it for the chart's 5.
 
    After:
    ```yaml
-   # ~/repos/personal/kube_local/apps/base/otel-demo/route.yaml
+   # apps/base/otel-demo/route.yaml
    apiVersion: gateway.networking.k8s.io/v1
    kind: HTTPRoute
    metadata:
@@ -609,10 +615,10 @@ then remove it for the chart's 5.
    ```
 
    ```sh
-   git -C ~/repos/personal/kube_local pull
-   git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/base/gateway/gateway.yaml ~/repos/personal/kube_local/apps/base/otel-demo/route.yaml
-   git -C ~/repos/personal/kube_local commit -m "Gateway: HTTPS listener for *.otel"
-   git -C ~/repos/personal/kube_local push
+   git pull
+   git add infrastructure/base/gateway/gateway.yaml apps/base/otel-demo/route.yaml
+   git commit -m "Gateway: HTTPS listener for *.otel"
+   git push
    flux --context k3d-dev reconcile kustomization infra-base --with-source
    kubectl --context k3d-dev get certificates -n gateway -w
    echo | openssl s_client -connect jaeger.otel.kube.internal:443 \

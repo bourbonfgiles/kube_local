@@ -5,6 +5,12 @@
 > `prometheus.kube.internal`, Grafana's admin login from SOPS, with the
 > network as graphs as well as flows.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 **Prometheus** pulls metrics: every scrape interval it fetches `/metrics` from
@@ -79,39 +85,39 @@ With Flux the order becomes `dependsOn`.
 
 | Kind | Name | File |
 | --- | --- | --- |
-| Namespace | `monitoring` | `~/repos/personal/kube_local/infrastructure/base/monitoring/namespace.yaml` |
-| HelmRepository | `prometheus-community` | `~/repos/personal/kube_local/infrastructure/base/monitoring/source.yaml` |
-| HelmRelease | `prometheus-operator-crds` | `~/repos/personal/kube_local/infrastructure/base/monitoring/crds.yaml` |
-| HelmRelease | `kube-prometheus-stack` | `~/repos/personal/kube_local/infrastructure/base/monitoring/release.yaml` |
-| ConfigMap | `kube-prometheus-stack-values-base` | `~/repos/personal/kube_local/infrastructure/base/monitoring/values.yaml` |
-| ConfigMap | `kube-prometheus-stack-values-dev` | `~/repos/personal/kube_local/infrastructure/dev/monitoring/values.yaml` |
-| Secret, encrypted | `monitoring/grafana-admin` | `~/repos/personal/kube_local/secrets/dev/monitoring-grafana-admin.yaml` |
-| ServiceMonitor | `podinfo/podinfo` | `~/repos/personal/kube_local/apps/base/podinfo/monitor.yaml` |
-| HTTPRoute | `grafana`, `prometheus` | `~/repos/personal/kube_local/infrastructure/base/monitoring/route.yaml` |
-| ConfigMap, changed | `kube-system/cilium-values-base` | `~/repos/personal/kube_local/infrastructure/base/cilium/values.yaml` |
-| HelmRelease, changed | `kube-system/cilium` | `~/repos/personal/kube_local/infrastructure/base/cilium/release.yaml` |
-| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml` |
+| Namespace | `monitoring` | `infrastructure/base/monitoring/namespace.yaml` |
+| HelmRepository | `prometheus-community` | `infrastructure/base/monitoring/source.yaml` |
+| HelmRelease | `prometheus-operator-crds` | `infrastructure/base/monitoring/crds.yaml` |
+| HelmRelease | `kube-prometheus-stack` | `infrastructure/base/monitoring/release.yaml` |
+| ConfigMap | `kube-prometheus-stack-values-base` | `infrastructure/base/monitoring/values.yaml` |
+| ConfigMap | `kube-prometheus-stack-values-dev` | `infrastructure/dev/monitoring/values.yaml` |
+| Secret, encrypted | `monitoring/grafana-admin` | `secrets/dev/monitoring-grafana-admin.yaml` |
+| ServiceMonitor | `podinfo/podinfo` | `apps/base/podinfo/monitor.yaml` |
+| HTTPRoute | `grafana`, `prometheus` | `infrastructure/base/monitoring/route.yaml` |
+| ConfigMap, changed | `kube-system/cilium-values-base` | `infrastructure/base/cilium/values.yaml` |
+| HelmRelease, changed | `kube-system/cilium` | `infrastructure/base/cilium/release.yaml` |
+| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml` |
 
 ### 1. The charts
 
 One HelmRepository for both charts. The stack waits for the CRDs release.
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/infrastructure/base/monitoring ~/repos/personal/kube_local/infrastructure/dev/monitoring
+mkdir -p infrastructure/base/monitoring infrastructure/dev/monitoring
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/monitoring/namespace.yaml`**
+**Write `infrastructure/base/monitoring/namespace.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/monitoring/namespace.yaml
+# infrastructure/base/monitoring/namespace.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
   name: monitoring
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/monitoring/source.yaml`**
+**Write `infrastructure/base/monitoring/source.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/monitoring/source.yaml
+# infrastructure/base/monitoring/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
@@ -122,9 +128,9 @@ spec:
   url: https://prometheus-community.github.io/helm-charts
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/monitoring/crds.yaml`**
+**Write `infrastructure/base/monitoring/crds.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/monitoring/crds.yaml
+# infrastructure/base/monitoring/crds.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -141,9 +147,9 @@ spec:
         name: prometheus-community
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/monitoring/release.yaml`**
+**Write `infrastructure/base/monitoring/release.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/monitoring/release.yaml
+# infrastructure/base/monitoring/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -167,9 +173,9 @@ spec:
       name: kube-prometheus-stack-values-${CLUSTER_NAME}
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/monitoring/values.yaml`**
+**Write `infrastructure/base/monitoring/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/monitoring/values.yaml
+# infrastructure/base/monitoring/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -190,9 +196,9 @@ data:
         existingSecret: grafana-admin   # step 2; keys admin-user, admin-password
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/dev/monitoring/values.yaml`**
+**Write `infrastructure/dev/monitoring/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev/monitoring/values.yaml
+# infrastructure/dev/monitoring/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -220,12 +226,12 @@ password is generated straight into the encrypted file, so you never see it
 until you need it:
 
 ```sh
-f=~/repos/personal/kube_local/secrets/dev/monitoring-grafana-admin.yaml
+f=secrets/dev/monitoring-grafana-admin.yaml
 kubectl --context k3d-dev -n monitoring create secret generic grafana-admin \
   --from-literal=admin-user=admin \
   --from-literal=admin-password="$(openssl rand -base64 24)" \
   --dry-run=client -o yaml \
-  | sops --config ~/repos/personal/kube_local/.sops.yaml encrypt --filename-override "$f" > "$f"
+  | sops --config .sops.yaml encrypt --filename-override "$f" > "$f"
 grep -c '^sops:' "$f"
 ```
 
@@ -235,9 +241,9 @@ has made the `monitoring` namespace. Until then Grafana's pod waits in
 
 ### 3. Routes for Grafana and Prometheus
 
-**Write `~/repos/personal/kube_local/infrastructure/base/monitoring/route.yaml`**
+**Write `infrastructure/base/monitoring/route.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/monitoring/route.yaml
+# infrastructure/base/monitoring/route.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -280,11 +286,11 @@ redirect sends them (lesson 4).
 
 In `cilium-values-base`, since you'd want these on EKS too:
 
-**Replace `~/repos/personal/kube_local/infrastructure/base/cilium/values.yaml`**
+**Replace `infrastructure/base/cilium/values.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/cilium/values.yaml
+# infrastructure/base/cilium/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -312,7 +318,7 @@ data:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/cilium/values.yaml
+# infrastructure/base/cilium/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -366,11 +372,11 @@ data:
 a new cluster leaves the ServiceMonitors off until the CRDs exist. And make
 Cilium wait for the CRDs:
 
-**Replace `~/repos/personal/kube_local/infrastructure/base/cilium/release.yaml`**
+**Replace `infrastructure/base/cilium/release.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/cilium/release.yaml
+# infrastructure/base/cilium/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -394,7 +400,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/cilium/release.yaml
+# infrastructure/base/cilium/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -426,11 +432,11 @@ spec:
 Lesson 6's Alert only covers the namespaces it lists. Two new lines for
 `monitoring`:
 
-**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+**Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -471,7 +477,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -517,9 +523,9 @@ spec:
 ### 6. Push and watch
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/ ~/repos/personal/kube_local/secrets/
-git -C ~/repos/personal/kube_local commit -m "Monitoring with Flux"
-git -C ~/repos/personal/kube_local push
+git add infrastructure/ secrets/
+git commit -m "Monitoring with Flux"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmreleases -A -w
 ```
@@ -546,9 +552,9 @@ kubectl --context k3d-dev -n monitoring get secret grafana-admin \
 podinfo serves Prometheus metrics on its HTTP port. Scrape it. It goes with
 podinfo, so it leaves with podinfo in lesson 10:
 
-**Write `~/repos/personal/kube_local/apps/base/podinfo/monitor.yaml`**
+**Write `apps/base/podinfo/monitor.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/monitor.yaml
+# apps/base/podinfo/monitor.yaml
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -565,9 +571,9 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/base/podinfo/monitor.yaml
-git -C ~/repos/personal/kube_local commit -m "podinfo: ServiceMonitor"
-git -C ~/repos/personal/kube_local push
+git add apps/base/podinfo/monitor.yaml
+git commit -m "podinfo: ServiceMonitor"
+git push
 flux --context k3d-dev reconcile kustomization apps-base --with-source
 ```
 
@@ -592,10 +598,10 @@ Each row is one commit, then its revert. What happens is the point; try any you 
 
 | Change | File | What happens |
 | --- | --- | --- |
-| ServiceMonitor `selector.matchLabels` `app.kubernetes.io/name: nope` | `~/repos/personal/kube_local/apps/base/podinfo/monitor.yaml` | The target is gone within a minute and nothing errors: Flux applied a valid object, Prometheus matched nothing. |
-| `prometheus.prometheusSpec.serviceMonitorSelectorNilUsesHelmValues: true` | `~/repos/personal/kube_local/infrastructure/base/monitoring/values.yaml` | Only the chart's own ServiceMonitors are scraped; podinfo's and Cilium's are ignored. |
-| A new `admin-password`: rerun step 2's block, push | `~/repos/personal/kube_local/secrets/dev/monitoring-grafana-admin.yaml` | The Secret changes, Grafana doesn't: it read the password into an environment variable at start. `kubectl --context k3d-dev -n monitoring rollout restart deployment kube-prometheus-stack-grafana` picks it up. No revert needed |
-| Endpoint `interval: 5s` | `~/repos/personal/kube_local/apps/base/podinfo/monitor.yaml` | Smoother graphs, three times the samples. |
+| ServiceMonitor `selector.matchLabels` `app.kubernetes.io/name: nope` | `apps/base/podinfo/monitor.yaml` | The target is gone within a minute and nothing errors: Flux applied a valid object, Prometheus matched nothing. |
+| `prometheus.prometheusSpec.serviceMonitorSelectorNilUsesHelmValues: true` | `infrastructure/base/monitoring/values.yaml` | Only the chart's own ServiceMonitors are scraped; podinfo's and Cilium's are ignored. |
+| A new `admin-password`: rerun step 2's block, push | `secrets/dev/monitoring-grafana-admin.yaml` | The Secret changes, Grafana doesn't: it read the password into an environment variable at start. `kubectl --context k3d-dev -n monitoring rollout restart deployment kube-prometheus-stack-grafana` picks it up. No revert needed |
+| Endpoint `interval: 5s` | `apps/base/podinfo/monitor.yaml` | Smoother graphs, three times the samples. |
 
 ## Exercises
 

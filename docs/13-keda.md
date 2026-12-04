@@ -3,6 +3,12 @@
 > You end up with: the shop's `accounting` consumer scaling out when Kafka lag
 > builds up and back in when it clears, instead of on CPU.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 The Horizontal Pod Autoscaler scales on metrics the cluster already has,
@@ -62,32 +68,32 @@ kubectl --context k3d-dev apply -f scaledobject.yaml
 
 | Kind | Name | File |
 | --- | --- | --- |
-| Namespace | `keda` | `~/repos/personal/kube_local/infrastructure/base/keda/namespace.yaml` |
-| HelmRepository | `kedacore` | `~/repos/personal/kube_local/infrastructure/base/keda/source.yaml` |
-| HelmRelease | `keda` | `~/repos/personal/kube_local/infrastructure/base/keda/release.yaml` |
-| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: `keda` |
-| ScaledObject | `otel-demo/accounting` | `~/repos/personal/kube_local/apps/base/otel-demo/scaledobject.yaml` |
+| Namespace | `keda` | `infrastructure/base/keda/namespace.yaml` |
+| HelmRepository | `kedacore` | `infrastructure/base/keda/source.yaml` |
+| HelmRelease | `keda` | `infrastructure/base/keda/release.yaml` |
+| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: `keda` |
+| ScaledObject | `otel-demo/accounting` | `apps/base/otel-demo/scaledobject.yaml` |
 
 No values ConfigMaps: KEDA's defaults are fine.
 
 ### 1. KEDA
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/infrastructure/base/keda
+mkdir -p infrastructure/base/keda
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/keda/namespace.yaml`**
+**Write `infrastructure/base/keda/namespace.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/keda/namespace.yaml
+# infrastructure/base/keda/namespace.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
   name: keda
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/keda/source.yaml`**
+**Write `infrastructure/base/keda/source.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/keda/source.yaml
+# infrastructure/base/keda/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
@@ -98,9 +104,9 @@ spec:
   url: https://kedacore.github.io/charts
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/keda/release.yaml`**
+**Write `infrastructure/base/keda/release.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/keda/release.yaml
+# infrastructure/base/keda/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -119,11 +125,11 @@ spec:
 
 Its namespace goes in the Alert:
 
-**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+**Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -168,7 +174,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -219,10 +225,10 @@ Push it first: `apps-base` can't apply a ScaledObject until KEDA's CRDs
 exist, and nothing else in `apps-base` applies meanwhile.
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/
-git -C ~/repos/personal/kube_local commit -m "KEDA with Flux"
-git -C ~/repos/personal/kube_local push
+git pull
+git add infrastructure/
+git commit -m "KEDA with Flux"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmreleases -n keda -w
 ```
@@ -244,9 +250,9 @@ sofka / k9s: `:pods otel-demo`, `s` on `kafka`.
 
 ### 3. The ScaledObject
 
-**Write `~/repos/personal/kube_local/apps/base/otel-demo/scaledobject.yaml`**
+**Write `apps/base/otel-demo/scaledobject.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/otel-demo/scaledobject.yaml
+# apps/base/otel-demo/scaledobject.yaml
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -268,10 +274,10 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/base/otel-demo/scaledobject.yaml
-git -C ~/repos/personal/kube_local commit -m "Scale accounting on Kafka lag"
-git -C ~/repos/personal/kube_local push
+git pull
+git add apps/base/otel-demo/scaledobject.yaml
+git commit -m "Scale accounting on Kafka lag"
+git push
 flux --context k3d-dev reconcile kustomization apps-base --with-source
 kubectl --context k3d-dev get scaledobjects,hpa -n otel-demo
 ```
@@ -303,7 +309,7 @@ sofka extras: `T` on `accounting` timestamps each replica change, and
 
 Each row is one commit, then its revert. What happens is the point; try any you like.
 
-Every row changes the ScaledObject in `~/repos/personal/kube_local/apps/base/otel-demo/scaledobject.yaml`, with
+Every row changes the ScaledObject in `apps/base/otel-demo/scaledobject.yaml`, with
 the load up.
 
 | Change | What happens |

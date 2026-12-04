@@ -3,6 +3,12 @@
 > You end up with: scheduled experiments that kill pods, add latency and burn
 > CPU in the shop, all switched on and off by one value in Git.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 Chaos engineering is breaking things on purpose, on a schedule, to find out
@@ -67,14 +73,14 @@ Nothing records who broke what, or how to stop it all at once.
 
 | Kind | Name | File |
 | --- | --- | --- |
-| Namespace | `chaos-mesh` | `~/repos/personal/kube_local/infrastructure/base/chaos-mesh/namespace.yaml` |
-| HelmRepository | `chaos-mesh` | `~/repos/personal/kube_local/infrastructure/base/chaos-mesh/source.yaml` |
-| HelmRelease | `chaos-mesh` | `~/repos/personal/kube_local/infrastructure/base/chaos-mesh/release.yaml` |
-| ConfigMap | `chaos-mesh-values-dev` | `~/repos/personal/kube_local/infrastructure/dev/chaos-mesh/values.yaml` |
-| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: `chaos-mesh` |
-| HTTPRoute | `chaos-mesh/dashboard` | `~/repos/personal/kube_local/infrastructure/base/chaos-mesh/route.yaml` |
-| Kustomization | `flux-system/chaos` | `~/repos/personal/kube_local/clusters/dev/chaos.yaml` |
-| Namespace, Schedules | `chaos` | `~/repos/personal/kube_local/chaos/*.yaml` |
+| Namespace | `chaos-mesh` | `infrastructure/base/chaos-mesh/namespace.yaml` |
+| HelmRepository | `chaos-mesh` | `infrastructure/base/chaos-mesh/source.yaml` |
+| HelmRelease | `chaos-mesh` | `infrastructure/base/chaos-mesh/release.yaml` |
+| ConfigMap | `chaos-mesh-values-dev` | `infrastructure/dev/chaos-mesh/values.yaml` |
+| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: `chaos-mesh` |
+| HTTPRoute | `chaos-mesh/dashboard` | `infrastructure/base/chaos-mesh/route.yaml` |
+| Kustomization | `flux-system/chaos` | `clusters/dev/chaos.yaml` |
+| Namespace, Schedules | `chaos` | `chaos/*.yaml` |
 
 ### 1. The chart
 
@@ -82,21 +88,21 @@ The HelmRelease reads only the dev ConfigMap, `chaos-mesh-values-${CLUSTER_NAME}
 the containerd socket is k3s's.
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/infrastructure/base/chaos-mesh ~/repos/personal/kube_local/infrastructure/dev/chaos-mesh chaos
+mkdir -p infrastructure/base/chaos-mesh infrastructure/dev/chaos-mesh chaos
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/chaos-mesh/namespace.yaml`**
+**Write `infrastructure/base/chaos-mesh/namespace.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/chaos-mesh/namespace.yaml
+# infrastructure/base/chaos-mesh/namespace.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
   name: chaos-mesh
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/chaos-mesh/source.yaml`**
+**Write `infrastructure/base/chaos-mesh/source.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/chaos-mesh/source.yaml
+# infrastructure/base/chaos-mesh/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
@@ -107,9 +113,9 @@ spec:
   url: https://charts.chaos-mesh.org
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/chaos-mesh/release.yaml`**
+**Write `infrastructure/base/chaos-mesh/release.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/chaos-mesh/release.yaml
+# infrastructure/base/chaos-mesh/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -129,9 +135,9 @@ spec:
       name: chaos-mesh-values-${CLUSTER_NAME}
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/dev/chaos-mesh/values.yaml`**
+**Write `infrastructure/dev/chaos-mesh/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev/chaos-mesh/values.yaml
+# infrastructure/dev/chaos-mesh/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -148,9 +154,9 @@ data:
       securityMode: false   # no login; local only
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/chaos-mesh/route.yaml`**
+**Write `infrastructure/base/chaos-mesh/route.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/chaos-mesh/route.yaml
+# infrastructure/base/chaos-mesh/route.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -171,11 +177,11 @@ spec:
 Its namespace goes in the Alert. `chaos` below holds only Chaos Mesh objects,
 and its Kustomization is in `flux-system`, so it needs no lines:
 
-**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+**Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -225,7 +231,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -284,9 +290,9 @@ all of them, and so they apply only after the CRDs exist.
 `postBuild.substitute` replaces `${CHAOS_PAUSED}` in every file under
 `./chaos` before applying; `${CHAOS_PAUSED:=true}` means "true if unset".
 
-**Write `~/repos/personal/kube_local/clusters/dev/chaos.yaml`**
+**Write `clusters/dev/chaos.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/clusters/dev/chaos.yaml
+# clusters/dev/chaos.yaml
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -311,18 +317,18 @@ spec:
 
 Each carries the pause annotation:
 
-**Write `~/repos/personal/kube_local/chaos/namespace.yaml`**
+**Write `chaos/namespace.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/chaos/namespace.yaml
+# chaos/namespace.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
   name: chaos
 ```
 
-**Write `~/repos/personal/kube_local/chaos/pod-kill.yaml`**
+**Write `chaos/pod-kill.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/chaos/pod-kill.yaml
+# chaos/pod-kill.yaml
 apiVersion: chaos-mesh.org/v1alpha1
 kind: Schedule
 metadata:
@@ -342,9 +348,9 @@ spec:
       namespaces: [otel-demo]
 ```
 
-**Write `~/repos/personal/kube_local/chaos/latency.yaml`**
+**Write `chaos/latency.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/chaos/latency.yaml
+# chaos/latency.yaml
 apiVersion: chaos-mesh.org/v1alpha1
 kind: Schedule
 metadata:
@@ -372,10 +378,10 @@ spec:
 ### 4. Push and look
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/clusters/ ~/repos/personal/kube_local/infrastructure/ ~/repos/personal/kube_local/chaos/
-git -C ~/repos/personal/kube_local commit -m "Chaos Mesh and paused experiments"
-git -C ~/repos/personal/kube_local push
+git pull
+git add clusters/ infrastructure/ chaos/
+git commit -m "Chaos Mesh and paused experiments"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get schedules -n chaos
 ```
@@ -385,10 +391,10 @@ They're there, paused. The dashboard is at <https://chaos.kube.internal>.
 sofka / k9s: `:schedules chaos`
 
 > [!WARNING]
-> Don't `kubectl apply` files from `~/repos/personal/kube_local/chaos/` by hand. Without Flux, the
+> Don't `kubectl apply` files from `chaos/` by hand. Without Flux, the
 > annotation is the literal string `${CHAOS_PAUSED:=true}`, which isn't
 > `"true"`, so the Schedule runs. To check one is valid, use
-> `kubectl --context k3d-dev apply --dry-run=server -f ~/repos/personal/kube_local/chaos/pod-kill.yaml`.
+> `kubectl --context k3d-dev apply --dry-run=server -f chaos/pod-kill.yaml`.
 
 ## Iterate
 
@@ -411,11 +417,11 @@ sofka `T` on a Deployment; k9s `:events otel-demo`.
 
 ### 1. Flip the switch
 
-**Replace `~/repos/personal/kube_local/clusters/dev/chaos.yaml`**
+**Replace `clusters/dev/chaos.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/clusters/dev/chaos.yaml
+# clusters/dev/chaos.yaml
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -438,7 +444,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/clusters/dev/chaos.yaml
+# clusters/dev/chaos.yaml
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -463,11 +469,11 @@ spec:
 
 And every minute rather than five, while you watch:
 
-**Replace `~/repos/personal/kube_local/chaos/pod-kill.yaml`**
+**Replace `chaos/pod-kill.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/chaos/pod-kill.yaml
+# chaos/pod-kill.yaml
 apiVersion: chaos-mesh.org/v1alpha1
 kind: Schedule
 metadata:
@@ -489,7 +495,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/chaos/pod-kill.yaml
+# chaos/pod-kill.yaml
 apiVersion: chaos-mesh.org/v1alpha1
 kind: Schedule
 metadata:
@@ -512,10 +518,10 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/clusters/dev/chaos.yaml ~/repos/personal/kube_local/chaos/pod-kill.yaml
-git -C ~/repos/personal/kube_local commit -m "Chaos on, pod-kill every minute"
-git -C ~/repos/personal/kube_local push
+git pull
+git add clusters/dev/chaos.yaml chaos/pod-kill.yaml
+git commit -m "Chaos on, pod-kill every minute"
+git push
 flux --context k3d-dev reconcile kustomization chaos --with-source
 kubectl --context k3d-dev get pods -n otel-demo -w
 ```
@@ -532,19 +538,19 @@ Do these with the switch on, before pausing everything again.
 
 | Change | File | What happens |
 | --- | --- | --- |
-| `action: pod-kill`, `mode: fixed-percent`, `value: "50"` | `~/repos/personal/kube_local/chaos/pod-kill.yaml` | Half the namespace dies each run. |
-| `action: container-kill`, `mode: one`, `containerNames: [cart]`, selector `app.kubernetes.io/component: cart` | `~/repos/personal/kube_local/chaos/pod-kill.yaml` | `RESTARTS` goes up; the pod survives. |
-| A one-off `NetworkChaos`, `delay.latency: 200ms`, `duration: 2m`, on cart, with the same pause annotation | `~/repos/personal/kube_local/chaos/latency-now.yaml` | Slow cart spans in Jaeger for two minutes. It runs once, so `git rm` it afterwards. |
+| `action: pod-kill`, `mode: fixed-percent`, `value: "50"` | `chaos/pod-kill.yaml` | Half the namespace dies each run. |
+| `action: container-kill`, `mode: one`, `containerNames: [cart]`, selector `app.kubernetes.io/component: cart` | `chaos/pod-kill.yaml` | `RESTARTS` goes up; the pod survives. |
+| A one-off `NetworkChaos`, `delay.latency: 200ms`, `duration: 2m`, on cart, with the same pause annotation | `chaos/latency-now.yaml` | Slow cart spans in Jaeger for two minutes. It runs once, so `git rm` it afterwards. |
 
 ### 2. Pause everything
 
 Back to the install's experiments, paused:
 
-**Replace `~/repos/personal/kube_local/chaos/pod-kill.yaml`**
+**Replace `chaos/pod-kill.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/chaos/pod-kill.yaml
+# chaos/pod-kill.yaml
 apiVersion: chaos-mesh.org/v1alpha1
 kind: Schedule
 metadata:
@@ -566,7 +572,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/chaos/pod-kill.yaml
+# chaos/pod-kill.yaml
 apiVersion: chaos-mesh.org/v1alpha1
 kind: Schedule
 metadata:
@@ -590,11 +596,11 @@ spec:
       namespaces: [otel-demo]
 ```
 
-**Replace `~/repos/personal/kube_local/clusters/dev/chaos.yaml`**
+**Replace `clusters/dev/chaos.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/clusters/dev/chaos.yaml
+# clusters/dev/chaos.yaml
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -617,7 +623,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/clusters/dev/chaos.yaml
+# clusters/dev/chaos.yaml
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -641,10 +647,10 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/clusters/dev/chaos.yaml ~/repos/personal/kube_local/chaos/pod-kill.yaml
-git -C ~/repos/personal/kube_local commit -m "Chaos paused"
-git -C ~/repos/personal/kube_local push
+git pull
+git add clusters/dev/chaos.yaml chaos/pod-kill.yaml
+git commit -m "Chaos paused"
+git push
 flux --context k3d-dev reconcile kustomization chaos --with-source
 kubectl --context k3d-dev get schedules -n chaos
 ```

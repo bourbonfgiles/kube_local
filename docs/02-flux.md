@@ -3,6 +3,12 @@
 > You end up with: Flux syncing this repo, the lesson 1 Gateway and podinfo
 > coming from Git, and, last, Cilium itself managed by Flux.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 Flux is a set of controllers that make the cluster match a Git repository.
@@ -140,7 +146,7 @@ Fine-grained tokens → Generate new token**.
 | Resource owner | `bourbonfgiles` |
 | Repository access | Only select repositories: `kube_local` |
 | Administration | Read and write: creates the deploy key |
-| Contents | Read and write: pushes `~/repos/personal/kube_local/clusters/dev/flux-system/` |
+| Contents | Read and write: pushes `clusters/dev/flux-system/` |
 | Metadata | Read-only (GitHub adds it) |
 
 Copy the token. Read it into the shell without echoing it or leaving it in
@@ -172,12 +178,12 @@ Then drop the token and fetch bootstrap's commit:
 
 ```sh
 unset GITHUB_TOKEN
-git -C ~/repos/personal/kube_local pull
+git pull
 kubectl --context k3d-dev -n flux-system get secret flux-system
 ```
 
 The Secret is the deploy key; the same key shows under the repo's
-**Settings → Deploy keys**. Bootstrap committed `~/repos/personal/kube_local/clusters/dev/flux-system/`:
+**Settings → Deploy keys**. Bootstrap committed `clusters/dev/flux-system/`:
 
 - `gotk-components.yaml`: Flux itself.
 - `gotk-sync.yaml`: a `GitRepository` for this repo and a `Kustomization`
@@ -186,7 +192,7 @@ The Secret is the deploy key; the same key shows under the repo's
 ## How this repo is laid out
 
 > [!IMPORTANT]
-> Bootstrap only wrote `~/repos/personal/kube_local/clusters/dev/flux-system/`. You write every
+> Bootstrap only wrote `clusters/dev/flux-system/`. You write every
 > other file yourself, at the full paths given. The next three parts explain the layout;
 > [Write the files](#write-the-files) is where you create them.
 
@@ -195,7 +201,7 @@ stands for each chart you add in later lessons:
 
 **Example only: the pattern, nothing to create here**
 ```
-~/repos/personal/kube_local/
+
   clusters/dev/
     flux-system/                 Written by bootstrap. Don't edit.
     infrastructure.yaml          Kustomizations infra-base, infra-dev (and later infra-dev-config)
@@ -216,9 +222,9 @@ stands for each chart you add in later lessons:
 
 `base/` is not EKS and not k3d: it's every cluster. The overlay is named after
 the folder under `clusters/`, as in Flux's own example repo. An EKS cluster
-would get `~/repos/personal/kube_local/clusters/eks/` pointing at the same
-`base/` folders plus `~/repos/personal/kube_local/infrastructure/eks/` and
-`~/repos/personal/kube_local/apps/eks/`. Nothing in `base/` changes.
+would get `clusters/eks/` pointing at the same
+`base/` folders plus `infrastructure/eks/` and
+`apps/eks/`. Nothing in `base/` changes.
 
 Put a file in `base/` if every cluster has the object, even when one field
 differs; make that field a variable. Put it in `dev/` only if the object
@@ -227,7 +233,7 @@ Karpenter, the k3d registry.
 
 ### Layers
 
-`flux-system` applies `~/repos/personal/kube_local/clusters/dev/`, which holds one Kustomization per
+`flux-system` applies `clusters/dev/`, which holds one Kustomization per
 layer. Each points at a folder and can wait for another with `dependsOn`:
 
 ```mermaid
@@ -281,8 +287,8 @@ same order:
 
 | By hand | With Flux |
 | --- | --- |
-| `-f values-base.yaml` | ConfigMap `podinfo-values-base` in `~/repos/personal/kube_local/apps/base/podinfo/values.yaml` |
-| `-f values-dev.yaml` | ConfigMap `podinfo-values-dev` in `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml`, listed in base as `podinfo-values-${CLUSTER_NAME}` |
+| `-f values-base.yaml` | ConfigMap `podinfo-values-base` in `apps/base/podinfo/values.yaml` |
+| `-f values-dev.yaml` | ConfigMap `podinfo-values-dev` in `apps/dev/podinfo/values.yaml`, listed in base as `podinfo-values-${CLUSTER_NAME}` |
 | `--set image.tag=...` | `spec.values` on the HelmRelease. Overrides every ConfigMap. |
 
 - The ConfigMaps must be in the HelmRelease's namespace.
@@ -293,21 +299,21 @@ same order:
 
 ### Write the files
 
-Everything below goes in `~/repos/personal/kube_local`, at the top level, next
+Everything below goes at the repo's top level, next
 to `clusters/`. Nothing but the Kustomization files goes under `clusters/dev/`:
 `flux-system` applies that folder directly, so anything else there skips the
 layers.
 
 1. Create the infrastructure folder and copy the Gateway from lesson 1:
    ```sh
-   mkdir -p ~/repos/personal/kube_local/infrastructure/base/gateway
-   cp ~/repos/personal/scratch/01/gateway.yaml ~/repos/personal/kube_local/infrastructure/base/gateway/
+   mkdir -p infrastructure/base/gateway
+   cp ~/repos/personal/scratch/01/gateway.yaml infrastructure/base/gateway/
    ```
 2. Create the first layer:
 
-   **Write `~/repos/personal/kube_local/clusters/dev/infrastructure.yaml`**
+   **Write `clusters/dev/infrastructure.yaml`**
    ```yaml
-   # ~/repos/personal/kube_local/clusters/dev/infrastructure.yaml
+   # clusters/dev/infrastructure.yaml
    apiVersion: kustomize.toolkit.fluxcd.io/v1
    kind: Kustomization
    metadata:
@@ -329,31 +335,31 @@ layers.
 
 3. Commit, push, and reconcile rather than waiting a minute:
    ```sh
-   git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/clusters/dev/infrastructure.yaml ~/repos/personal/kube_local/infrastructure/
-   git -C ~/repos/personal/kube_local commit -m "Add infra-base with the Gateway"
-   git -C ~/repos/personal/kube_local push
+   git add clusters/dev/infrastructure.yaml infrastructure/
+   git commit -m "Add infra-base with the Gateway"
+   git push
    flux --context k3d-dev reconcile kustomization flux-system --with-source
    ```
 4. `kubectl --context k3d-dev get kustomizations,gateways -A`: the Gateway is
    back, from Git. sofka / k9s: `:kustomizations all`, then `:gateways all`.
 5. Create the podinfo folders:
    ```sh
-   mkdir -p ~/repos/personal/kube_local/apps/base/podinfo ~/repos/personal/kube_local/apps/dev/podinfo
+   mkdir -p apps/base/podinfo apps/dev/podinfo
    ```
 6. Create podinfo's six files:
 
-   **Write `~/repos/personal/kube_local/apps/base/podinfo/namespace.yaml`**
+   **Write `apps/base/podinfo/namespace.yaml`**
    ```yaml
-   # ~/repos/personal/kube_local/apps/base/podinfo/namespace.yaml
+   # apps/base/podinfo/namespace.yaml
    apiVersion: v1
    kind: Namespace
    metadata:
      name: podinfo
    ```
 
-   **Write `~/repos/personal/kube_local/apps/base/podinfo/source.yaml`**
+   **Write `apps/base/podinfo/source.yaml`**
    ```yaml
-   # ~/repos/personal/kube_local/apps/base/podinfo/source.yaml
+   # apps/base/podinfo/source.yaml
    apiVersion: source.toolkit.fluxcd.io/v1
    kind: OCIRepository
    metadata:
@@ -369,9 +375,9 @@ layers.
        operation: copy
    ```
 
-   **Write `~/repos/personal/kube_local/apps/base/podinfo/release.yaml`**
+   **Write `apps/base/podinfo/release.yaml`**
    ```yaml
-   # ~/repos/personal/kube_local/apps/base/podinfo/release.yaml
+   # apps/base/podinfo/release.yaml
    apiVersion: helm.toolkit.fluxcd.io/v2
    kind: HelmRelease
    metadata:
@@ -389,9 +395,9 @@ layers.
          name: podinfo-values-${CLUSTER_NAME}
    ```
 
-   **Write `~/repos/personal/kube_local/apps/base/podinfo/values.yaml`**
+   **Write `apps/base/podinfo/values.yaml`**
    ```yaml
-   # ~/repos/personal/kube_local/apps/base/podinfo/values.yaml
+   # apps/base/podinfo/values.yaml
    apiVersion: v1
    kind: ConfigMap
    metadata:
@@ -404,9 +410,9 @@ layers.
        replicaCount: 2
    ```
 
-   **Write `~/repos/personal/kube_local/apps/base/podinfo/route.yaml`**
+   **Write `apps/base/podinfo/route.yaml`**
    ```yaml
-   # ~/repos/personal/kube_local/apps/base/podinfo/route.yaml
+   # apps/base/podinfo/route.yaml
    apiVersion: gateway.networking.k8s.io/v1
    kind: HTTPRoute
    metadata:
@@ -423,9 +429,9 @@ layers.
              port: 9898
    ```
 
-   **Write `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml`**
+   **Write `apps/dev/podinfo/values.yaml`**
    ```yaml
-   # ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+   # apps/dev/podinfo/values.yaml
    apiVersion: v1
    kind: ConfigMap
    metadata:
@@ -441,9 +447,9 @@ layers.
 
 7. Create the apps layers:
 
-   **Write `~/repos/personal/kube_local/clusters/dev/apps.yaml`**
+   **Write `clusters/dev/apps.yaml`**
    ```yaml
-   # ~/repos/personal/kube_local/clusters/dev/apps.yaml
+   # clusters/dev/apps.yaml
    apiVersion: kustomize.toolkit.fluxcd.io/v1
    kind: Kustomization
    metadata:
@@ -483,9 +489,9 @@ layers.
 
 8. Commit, push, reconcile, then ask podinfo for its message:
    ```sh
-   git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/clusters/dev/apps.yaml ~/repos/personal/kube_local/apps/
-   git -C ~/repos/personal/kube_local commit -m "Add podinfo"
-   git -C ~/repos/personal/kube_local push
+   git add clusters/dev/apps.yaml apps/
+   git commit -m "Add podinfo"
+   git push
    flux --context k3d-dev reconcile kustomization flux-system --with-source
    kubectl --context k3d-dev wait kustomization/apps-dev -n flux-system --for=condition=Ready --timeout=5m
    curl -s -H 'Host: podinfo.kube.internal' http://10.89.0.200/ | jq .message
@@ -507,17 +513,17 @@ release name and namespace takes that release over, so Flux owns the CNI.
 
 | File | Contents |
 | --- | --- |
-| `~/repos/personal/kube_local/clusters/dev/infrastructure.yaml` | Add Kustomization `infra-dev` |
-| `~/repos/personal/kube_local/infrastructure/base/cilium/source.yaml` | HelmRepository `cilium` in `kube-system`, `url: https://helm.cilium.io` |
-| `~/repos/personal/kube_local/infrastructure/base/cilium/release.yaml` | HelmRelease `cilium` in `kube-system`, `chart.spec.version: 1.20.3`, `valuesFrom` `cilium-values-base`, then `cilium-values-${CLUSTER_NAME}` |
-| `~/repos/personal/kube_local/infrastructure/base/cilium/values.yaml` | ConfigMap `cilium-values-base`: settings you'd also use on EKS |
-| `~/repos/personal/kube_local/infrastructure/dev/cilium/values.yaml` | ConfigMap `cilium-values-dev`: k3d-only settings, plus `k8sServiceHost` |
+| `clusters/dev/infrastructure.yaml` | Add Kustomization `infra-dev` |
+| `infrastructure/base/cilium/source.yaml` | HelmRepository `cilium` in `kube-system`, `url: https://helm.cilium.io` |
+| `infrastructure/base/cilium/release.yaml` | HelmRelease `cilium` in `kube-system`, `chart.spec.version: 1.20.3`, `valuesFrom` `cilium-values-base`, then `cilium-values-${CLUSTER_NAME}` |
+| `infrastructure/base/cilium/values.yaml` | ConfigMap `cilium-values-base`: settings you'd also use on EKS |
+| `infrastructure/dev/cilium/values.yaml` | ConfigMap `cilium-values-dev`: k3d-only settings, plus `k8sServiceHost` |
 
-**Replace `~/repos/personal/kube_local/clusters/dev/infrastructure.yaml`**
+**Replace `clusters/dev/infrastructure.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/clusters/dev/infrastructure.yaml
+# clusters/dev/infrastructure.yaml
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -539,7 +545,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/clusters/dev/infrastructure.yaml
+# clusters/dev/infrastructure.yaml
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -577,9 +583,9 @@ spec:
 # ── end new ──
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/cilium/source.yaml`**
+**Write `infrastructure/base/cilium/source.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/cilium/source.yaml
+# infrastructure/base/cilium/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
@@ -590,9 +596,9 @@ spec:
   url: https://helm.cilium.io
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/cilium/release.yaml`**
+**Write `infrastructure/base/cilium/release.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/cilium/release.yaml
+# infrastructure/base/cilium/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -614,9 +620,9 @@ spec:
       name: cilium-values-${CLUSTER_NAME}
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/cilium/values.yaml`**
+**Write `infrastructure/base/cilium/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/cilium/values.yaml
+# infrastructure/base/cilium/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -642,9 +648,9 @@ data:
       enabled: true
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/dev/cilium/values.yaml`**
+**Write `infrastructure/dev/cilium/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev/cilium/values.yaml
+# infrastructure/dev/cilium/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -692,9 +698,9 @@ written out because `bootstrap.sh` passes it with `--set` and Flux can't.
    ```
 2. Commit, push and reconcile:
    ```sh
-   git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/clusters/dev/infrastructure.yaml ~/repos/personal/kube_local/infrastructure/
-   git -C ~/repos/personal/kube_local commit -m "Cilium under Flux"
-   git -C ~/repos/personal/kube_local push
+   git add clusters/dev/infrastructure.yaml infrastructure/
+   git commit -m "Cilium under Flux"
+   git push
    flux --context k3d-dev reconcile kustomization flux-system --with-source
    kubectl --context k3d-dev get helmreleases -n kube-system -w
    ```
@@ -712,9 +718,9 @@ written out because `bootstrap.sh` passes it with `--set` and Flux can't.
 >
 > ```sh
 > flux --context k3d-dev suspend helmrelease cilium -n kube-system
-> git -C ~/repos/personal/kube_local revert --no-edit HEAD
-> ~/repos/personal/kube_local/overlays/local/bootstrap.sh
-> git -C ~/repos/personal/kube_local push
+> git revert --no-edit HEAD
+> overlays/local/bootstrap.sh
+> git push
 > ```
 >
 > Then hand Cilium back to Flux:
@@ -744,11 +750,11 @@ only checks its own changes.
 
 ### 2. Turn on drift detection
 
-**Replace `~/repos/personal/kube_local/apps/base/podinfo/release.yaml`**
+**Replace `apps/base/podinfo/release.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/release.yaml
+# apps/base/podinfo/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -768,7 +774,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/release.yaml
+# apps/base/podinfo/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -791,9 +797,9 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/base/podinfo/release.yaml
-git -C ~/repos/personal/kube_local commit -m "podinfo: drift detection"
-git -C ~/repos/personal/kube_local push
+git add apps/base/podinfo/release.yaml
+git commit -m "podinfo: drift detection"
+git push
 flux --context k3d-dev reconcile kustomization apps-base --with-source
 kubectl --context k3d-dev -n podinfo get service podinfo
 ```
@@ -816,12 +822,12 @@ Drift detection stays on from here; later lessons expect it.
 | --- | --- | --- |
 | Where did this object come from? | `flux --context k3d-dev trace -n podinfo deployment podinfo` | sofka `:gitops` on it; k9s `Shift-q` (plugin) |
 | What does a Kustomization own? | `flux --context k3d-dev tree kustomization apps-base` | |
-| What would this push change? | `flux --context k3d-dev diff kustomization apps-base --path ~/repos/personal/kube_local/apps/base` | |
+| What would this push change? | `flux --context k3d-dev diff kustomization apps-base --path apps/base` | |
 | What happened, in order? | `flux --context k3d-dev events -A` | `:events flux-system` |
 | Which Helm revision is live? | `helm --kube-context k3d-dev history podinfo -n podinfo` | sofka `⏎` on the HelmRelease; k9s `:helm` |
 | Why isn't it Ready? | `flux --context k3d-dev get all -A --status-selector ready=false` | sofka `ctrl-z`, then `X` |
 
-Undo is `git -C ~/repos/personal/kube_local revert`, pushed: each revert is a
+Undo is `git revert`, pushed: each revert is a
 new Helm revision, not a Helm rollback.
 
 ## Where it gets hard
@@ -839,7 +845,7 @@ new Helm revision, not a Helm rollback.
   the same Kustomization, they wait on each other forever. Lesson 4 gives such
   objects their own layer.
 - Flux commits to the repo (bootstrap now, image automation in lesson 9).
-  `git -C ~/repos/personal/kube_local pull` before you commit.
+  `git pull` before you commit.
 
 ## Coming from Argo CD
 
@@ -847,7 +853,7 @@ new Helm revision, not a Helm rollback.
 | --- | --- |
 | `Application` (Git path) | `GitRepository` + `Kustomization` |
 | `Application` (Helm) | `HelmRepository` / `OCIRepository` + `HelmRelease` |
-| App of apps | A `Kustomization` whose path holds more `Kustomization`s, as `~/repos/personal/kube_local/clusters/dev/` does |
+| App of apps | A `Kustomization` whose path holds more `Kustomization`s, as `clusters/dev/` does |
 | Sync waves | `dependsOn` |
 | Self-heal | Default for manifests, at `interval`; `driftDetection` for HelmReleases |
 | Disable auto-sync | `suspend: true` in Git, or `flux suspend` (itself drift Flux won't revert) |

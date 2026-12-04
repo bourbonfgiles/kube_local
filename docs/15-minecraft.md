@@ -3,6 +3,12 @@
 > You end up with: a Minecraft server you and friends can join, and a flame
 > graph of what its JVM spends time on, taken with BPF from the host.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 A real stateful JVM workload, with players to make load. The
@@ -65,31 +71,31 @@ helm --kube-context k3d-dev upgrade --install minecraft minecraft \
 
 | Kind | Name | File |
 | --- | --- | --- |
-| Namespace | `minecraft` | `~/repos/personal/kube_local/apps/base/minecraft/namespace.yaml` |
-| HelmRepository | `itzg` | `~/repos/personal/kube_local/apps/base/minecraft/source.yaml` |
-| HelmRelease | `minecraft` | `~/repos/personal/kube_local/apps/base/minecraft/release.yaml` |
-| ConfigMap | `minecraft-values-base` | `~/repos/personal/kube_local/apps/base/minecraft/values.yaml` |
-| ConfigMap | `minecraft-values-dev` | `~/repos/personal/kube_local/apps/dev/minecraft/values.yaml` |
-| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: `minecraft` |
+| Namespace | `minecraft` | `apps/base/minecraft/namespace.yaml` |
+| HelmRepository | `itzg` | `apps/base/minecraft/source.yaml` |
+| HelmRelease | `minecraft` | `apps/base/minecraft/release.yaml` |
+| ConfigMap | `minecraft-values-base` | `apps/base/minecraft/values.yaml` |
+| ConfigMap | `minecraft-values-dev` | `apps/dev/minecraft/values.yaml` |
+| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: `minecraft` |
 
 The NodePort is local because the port mapping is k3d's.
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/apps/base/minecraft ~/repos/personal/kube_local/apps/dev/minecraft
+mkdir -p apps/base/minecraft apps/dev/minecraft
 ```
 
-**Write `~/repos/personal/kube_local/apps/base/minecraft/namespace.yaml`**
+**Write `apps/base/minecraft/namespace.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/minecraft/namespace.yaml
+# apps/base/minecraft/namespace.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
   name: minecraft
 ```
 
-**Write `~/repos/personal/kube_local/apps/base/minecraft/source.yaml`**
+**Write `apps/base/minecraft/source.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/minecraft/source.yaml
+# apps/base/minecraft/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
@@ -100,9 +106,9 @@ spec:
   url: https://itzg.github.io/minecraft-server-charts/
 ```
 
-**Write `~/repos/personal/kube_local/apps/base/minecraft/release.yaml`**
+**Write `apps/base/minecraft/release.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/minecraft/release.yaml
+# apps/base/minecraft/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -124,9 +130,9 @@ spec:
       name: minecraft-values-${CLUSTER_NAME}
 ```
 
-**Write `~/repos/personal/kube_local/apps/base/minecraft/values.yaml`**
+**Write `apps/base/minecraft/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/minecraft/values.yaml
+# apps/base/minecraft/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -151,9 +157,9 @@ data:
         Size: 5Gi           # capital S in this chart
 ```
 
-**Write `~/repos/personal/kube_local/apps/dev/minecraft/values.yaml`**
+**Write `apps/dev/minecraft/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/minecraft/values.yaml
+# apps/dev/minecraft/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -170,11 +176,11 @@ data:
 
 Its namespace goes in the Alert:
 
-**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+**Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -222,7 +228,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -273,10 +279,10 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/ ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
-git -C ~/repos/personal/kube_local commit -m "Minecraft"
-git -C ~/repos/personal/kube_local push
+git pull
+git add apps/ infrastructure/dev-config/flux/notifications.yaml
+git commit -m "Minecraft"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev -n minecraft logs deploy/minecraft -f
 ```
@@ -319,7 +325,7 @@ New or changed lines sit between `# ── new ──` and `# ── end new ─
 
 Each row is one commit, then its revert. What happens is the point; try any you like.
 
-| Change in `~/repos/personal/kube_local/apps/base/minecraft/values.yaml` | What happens |
+| Change in `apps/base/minecraft/values.yaml` | What happens |
 | --- | --- |
 | Heap `memory: 1024M` (from `2048M`) | Faster startup, lower `tps` with players on. |
 | `resources.limits: {memory: 2304Mi}` (from `3Gi`) | OOM killed under load: `describe pods` shows `OOMKilled` under `Last State`. Profiling step 6 watches the same kill from the kernel's side. |
@@ -329,14 +335,14 @@ Each row is one commit, then its revert. What happens is the point; try any you 
 Take the HelmRelease out of Git and put it back, leaving the namespace:
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local rm ~/repos/personal/kube_local/apps/base/minecraft/release.yaml
-git -C ~/repos/personal/kube_local commit -m "Minecraft: drop the release"
-git -C ~/repos/personal/kube_local push
+git pull
+git rm apps/base/minecraft/release.yaml
+git commit -m "Minecraft: drop the release"
+git push
 flux --context k3d-dev reconcile kustomization apps-base --with-source
 kubectl --context k3d-dev get pvc,pv -A | grep minecraft
-git -C ~/repos/personal/kube_local revert --no-edit HEAD
-git -C ~/repos/personal/kube_local push
+git revert --no-edit HEAD
+git push
 flux --context k3d-dev reconcile kustomization apps-base --with-source
 kubectl --context k3d-dev get pvc -n minecraft
 ```

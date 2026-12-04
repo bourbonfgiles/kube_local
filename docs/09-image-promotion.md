@@ -3,6 +3,12 @@
 > You end up with: mirroring a tag is the only thing you do by hand. Flux
 > notices it, commits the new tag to this repo, and rolls it out.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 Two Flux controllers, installed by lesson 2's `--components-extra`:
@@ -29,7 +35,7 @@ the one line of podinfo's HelmRelease that Flux will own:
 
 **Example only: you write the whole file below**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/release.yaml, one line of it
+# apps/base/podinfo/release.yaml, one line of it
 tag: 6.7.0 # {"$imagepolicy": "podinfo:podinfo:tag"}
 ```
 
@@ -84,10 +90,10 @@ k3d registry and this cluster's branch.
 
 | Kind | Name | File |
 | --- | --- | --- |
-| ImageRepository, ImagePolicy, ImageUpdateAutomation | `podinfo` | `~/repos/personal/kube_local/apps/dev/podinfo/image.yaml` |
-| HelmRelease, changed | `podinfo` | `~/repos/personal/kube_local/apps/base/podinfo/release.yaml`: the tag moves to `spec.values` |
-| ConfigMap, changed | `podinfo-values-dev` | `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml`: `image.tag` removed |
-| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: the image objects in `podinfo` |
+| ImageRepository, ImagePolicy, ImageUpdateAutomation | `podinfo` | `apps/dev/podinfo/image.yaml` |
+| HelmRelease, changed | `podinfo` | `apps/base/podinfo/release.yaml`: the tag moves to `spec.values` |
+| ConfigMap, changed | `podinfo-values-dev` | `apps/dev/podinfo/values.yaml`: `image.tag` removed |
+| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: the image objects in `podinfo` |
 
 ### 1. Move the tag where Flux can rewrite it
 
@@ -95,11 +101,11 @@ A marker inside a ConfigMap's `values.yaml` string is invisible to Flux, so the
 tag goes in the HelmRelease's `spec.values`, which also overrides every
 ConfigMap:
 
-**Replace `~/repos/personal/kube_local/apps/base/podinfo/release.yaml`**
+**Replace `apps/base/podinfo/release.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/release.yaml
+# apps/base/podinfo/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -121,7 +127,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/release.yaml
+# apps/base/podinfo/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -148,11 +154,11 @@ spec:
 
 And take `tag` out of `podinfo-values-dev`, leaving the repository:
 
-**Replace `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml`**
+**Replace `apps/dev/podinfo/values.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -171,7 +177,7 @@ data:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -192,9 +198,9 @@ data:
 The ImageRepository lists the registry's tags, the ImagePolicy picks one, and
 the ImageUpdateAutomation writes it over the marker and pushes:
 
-**Write `~/repos/personal/kube_local/apps/dev/podinfo/image.yaml`**
+**Write `apps/dev/podinfo/image.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/image.yaml
+# apps/dev/podinfo/image.yaml
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageRepository
 metadata:
@@ -248,11 +254,11 @@ spec:
 The Alert lists kinds as well as namespaces, so the three new kinds need
 their own lines:
 
-**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+**Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -295,7 +301,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -344,9 +350,9 @@ spec:
 ### 4. Push, and watch Flux promote
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/ ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
-git -C ~/repos/personal/kube_local commit -m "Image automation for podinfo"
-git -C ~/repos/personal/kube_local push
+git add apps/ infrastructure/dev-config/flux/notifications.yaml
+git commit -m "Image automation for podinfo"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 flux --context k3d-dev get images all -n podinfo
 ```
@@ -356,13 +362,13 @@ automation's interval Flux commits it:
 
 ```sh
 flux --context k3d-dev reconcile image update podinfo -n podinfo
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local log -1
+git pull
+git log -1
 kubectl --context k3d-dev -n podinfo rollout status deploy/podinfo
 ```
 
 A commit by `fluxcdbot` that changes `6.7.0` to `6.7.1` in `release.yaml`, and
-the rollout it caused. From now on, `git -C ~/repos/personal/kube_local pull` before every commit: Flux
+the rollout it caused. From now on, `git pull` before every commit: Flux
 commits too.
 
 sofka / k9s: `:imagerepositories podinfo`, `d` for the tags;
@@ -376,7 +382,7 @@ on the Deployment has one revision per Flux commit.
 
 Each row is one commit, then its revert. What happens is the point; try any you like.
 
-Every row changes the ImagePolicy in `~/repos/personal/kube_local/apps/dev/podinfo/image.yaml`,
+Every row changes the ImagePolicy in `apps/dev/podinfo/image.yaml`,
 and Flux answers with its own commit. The prerelease rows need one in the
 registry first:
 
