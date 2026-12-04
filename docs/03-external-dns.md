@@ -15,13 +15,7 @@ no DNS edits by hand.
 ExternalDNS creates those records from the routes themselves, the same way it
 manages Route53 on EKS.
 
-```mermaid
-flowchart LR
-  route["HTTPRoute<br/>podinfo.kube.internal"] --> gw["Gateway web<br/>status address 10.89.0.200"]
-  gw --> ed["ExternalDNS<br/>source: gateway-httproute"]
-  ed -->|"RFC2136 update,<br/>signed with TSIG key"| bind["BIND<br/>kube.internal on 10.89.0.250"]
-  host["Your machine<br/>os_build DNS rule"] -->|"*.kube.internal ?"| bind
-```
+![An HTTPRoute hostname, the Gateway status address, ExternalDNS sending a TSIG-signed RFC2136 update to BIND, and your machine asking BIND for *.kube.internal](images/03-external-dns.svg)
 
 ## 1. Concepts
 
@@ -93,18 +87,18 @@ or the TXT records that mark which ones it created, so it never deletes any.
 
 ## 3. Prerequisites
 
-**In the cluster**
+![Prerequisites: Flux owning Cilium and podinfo through the Gateway (lesson 2), BIND answering (bootstrap.sh), your machine asking BIND (os_build); kubectl, helm, flux, dig, curl, jq, sofka or k9s](images/03-prerequisites.svg)
 
-| Needs | From | Check |
-| --- | --- | --- |
-| Flux syncing this repo and owning Cilium | [Lesson 2](02-flux.md) | `kubectl --context k3d-dev get kustomizations -n flux-system` all Ready |
-| podinfo answering on `podinfo.kube.internal` through the Gateway | [Lesson 2](02-flux.md) | `curl -s -H 'Host: podinfo.kube.internal' http://10.89.0.200/` |
-| BIND answering | `bootstrap.sh` | `dig @10.89.0.250 ns.kube.internal` returns `10.89.0.250` |
+From [lesson 2](02-flux.md), `bootstrap.sh` and the os_build image; tools from [lesson 0](00-tools.md). Check them:
 
-**On your machine:** `kubectl`, `helm`, `flux`, `dig`, `curl`, `jq`, and
-`sofka` or `k9s` ([lesson 0](00-tools.md)). The host resolves
-`kube.internal` through the os_build image's `kube-internal-dns` unit:
-`resolvectl status k3d0` should list `10.89.0.250`.
+```bash
+kubectl --context k3d-dev get kustomizations -n flux-system
+curl -s -H 'Host: podinfo.kube.internal' http://10.89.0.200/
+dig @10.89.0.250 ns.kube.internal
+resolvectl status k3d0
+```
+
+Expected: every Kustomization Ready, podinfo's JSON, `10.89.0.250` from BIND, and `10.89.0.250` listed as the DNS server on `k3d0`.
 
 ## 4. By hand, for comparison
 

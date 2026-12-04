@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 328" width="900" height="328" role="img" aria-labelledby="t">
+  <title id="t">In the cluster</title>
+  <style>
+    .frame { fill: none; stroke: #d0d7de; }
+    .card { fill: #f6f8fa; stroke: #d0d7de; }
+    .done { fill: #dafbe1; stroke: #aceebb; }
+    .warn { fill: #fff8c5; stroke: #eac54f; }
+    .chip { fill: none; stroke: #d0d7de; }
+    .pick { fill: #0969da; stroke: #0969da; }
+    .head { fill: #1f2328; font: 600 17px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .title { fill: #1f2328; font: 600 18px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .ctrl { fill: #0969da; font: 13px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .desc { fill: #59636e; font: 14px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .chipt { fill: #59636e; font: 14px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .pickt { fill: #ffffff; font: 600 14px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .arrow { stroke: #59636e; stroke-width: 1.5; fill: none; }
+    .tip { fill: #59636e; }
+    .c { text-anchor: middle; }
+    @media (prefers-color-scheme: dark) {
+      .frame { stroke: #3d444d; }
+      .card { fill: #151b23; stroke: #3d444d; }
+      .done { fill: #12261e; stroke: #1f4a33; }
+      .warn { fill: #272115; stroke: #4d3f1a; }
+      .chip { stroke: #3d444d; }
+      .pick { fill: #1f6feb; stroke: #1f6feb; }
+      .head, .title { fill: #f0f6fc; }
+      .ctrl { fill: #4493f8; }
+      .desc, .chipt { fill: #9198a1; }
+      .arrow { stroke: #9198a1; }
+      .tip { fill: #9198a1; }
+    }
+  </style>
+
+  <rect class="frame" x="1" y="1" width="898" height="326" rx="14"/>
+  <text class="head" x="24" y="36">In the cluster</text>
+  <rect class="card" x="24" y="60" width="852" height="72" rx="10"/>
+  <text class="title" x="44" y="91" style="font-size:17px">The OpenTelemetry Demo</text>
+  <text class="desc" x="44" y="113">Deployments accounting and kafka in otel-demo</text>
+  <rect class="chip" x="736" y="78" width="120" height="36" rx="18"/>
+  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Lesson 11</text>
+  <rect class="card" x="24" y="144" width="852" height="72" rx="10"/>
+  <text class="title" x="44" y="175" style="font-size:17px">metrics-server</text>
+  <text class="desc" x="44" y="197">For the HPA</text>
+  <rect class="chip" x="736" y="162" width="120" height="36" rx="18"/>
+  <text class="ctrl c" x="796.0" y="185" style="font-size:14px">k3s</text>
+  <text class="head" x="24" y="252">On your machine</text>
+  <rect class="chip" x="24" y="270" width="83.5" height="34" rx="17"/>
+  <text class="chipt c" x="65.75" y="292">kubectl</text>
+  <rect class="chip" x="117.5" y="270" width="58.0" height="34" rx="17"/>
+  <text class="chipt c" x="146.5" y="292">helm</text>
+  <rect class="chip" x="185.5" y="270" width="58.0" height="34" rx="17"/>
+  <text class="chipt c" x="214.5" y="292">flux</text>
+  <rect class="chip" x="253.5" y="270" width="126.0" height="34" rx="17"/>
+  <text class="chipt c" x="316.5" y="292">sofka or k9s</text>
+</svg>

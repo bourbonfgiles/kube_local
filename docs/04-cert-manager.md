@@ -15,15 +15,7 @@ padlock.
 **Why:** every UI from here on (Flux, Grafana, the shop) is served over
 HTTPS from one wildcard certificate, signed by a CA your machine trusts.
 
-```mermaid
-flowchart LR
-  gw["Gateway web<br/>HTTPS listener *.kube.internal<br/>annotation: cluster-issuer local-ca"] --> cm["cert-manager"]
-  cm --> cert["Certificate"]
-  cert --> iss["ClusterIssuer local-ca"]
-  iss --> ca["Secret local-ca<br/>your mkcert CA"]
-  cm --> tls["Secret wildcard-tls<br/>tls.crt, tls.key"]
-  tls --> gw
-```
+![Gateway web annotated with the cluster issuer, cert-manager creates a Certificate, ClusterIssuer local-ca signs it, Secret wildcard-tls is served, Zen trusts it](images/04-cert-manager.svg)
 
 ## 1. Concepts
 
@@ -61,22 +53,19 @@ cert-manager and terminate TLS on the load balancer with ACM.
 
 ## 3. Prerequisites
 
-**In the cluster:** Flux and ExternalDNS ([lesson 3](03-external-dns.md)),
-so names resolve: `dig +short podinfo.kube.internal` returns `10.89.0.200`.
+![Prerequisites: Flux and ExternalDNS with names resolving (lesson 3); mkcert, /usr/bin/trust, openssl, kubectl, helm, flux, curl, jq, Zen, sofka or k9s](images/04-prerequisites.svg)
 
-**On your machine:** `mkcert`, `/usr/bin/trust`, `openssl`, `kubectl`,
-`helm`, `flux`, `curl`, `jq`, Zen, and `sofka` or `k9s`
-([lesson 0](00-tools.md)).
+From [lesson 3](03-external-dns.md); tools from [lesson 0](00-tools.md). Check names resolve:
+
+```bash
+dig +short podinfo.kube.internal
+```
+
+Expected: `10.89.0.200`.
 
 ### Trust the CA, once per machine
 
-Bazzite 45 has three trust stores, and each needs the CA:
-
-| Store | Used by | How |
-| --- | --- | --- |
-| System (`/etc/pki/ca-trust`) | `/usr/bin/curl`, Podman, most system tools | `mkcert -install` |
-| Homebrew bundle | brew's `curl` (first on your PATH), brew's OpenSSL | `brew postinstall ca-certificates` |
-| Zen's profile | Zen | Import in settings |
+![Three trust stores each need the CA: the system store at /etc/pki/ca-trust (step 1), Homebrew's bundle (step 2) and Zen's profile (steps 3 to 5)](images/04-trust-stores.svg)
 
 1. Install the CA into the system store. It asks for sudo, writes the CA
    into `/etc/pki/ca-trust/source/anchors/` and runs `update-ca-trust`. It

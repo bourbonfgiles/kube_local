@@ -15,17 +15,7 @@ mirrored tag becomes a canary release with no hands involved.
 **Why:** a bad release reaches a slice of traffic and is rolled back on
 metrics, instead of reaching everyone at once.
 
-```mermaid
-stateDiagram-v2
-  [*] --> Initialized: Canary created
-  Initialized --> Progressing: pod template changed
-  Progressing --> Progressing: checks pass, weight += stepWeight
-  Progressing --> Promoting: weight reaches maxWeight
-  Promoting --> Succeeded
-  Progressing --> Failed: failed checks reach threshold
-  Failed --> Initialized: traffic back on primary
-  Succeeded --> Progressing: next change
-```
+![Flagger creates podinfo-primary, a change starts a canary, each step checks metrics and adds weight, then it promotes at maxWeight or rolls back after threshold failures](images/10-flagger.svg)
 
 ## 1. Concepts
 
@@ -58,16 +48,16 @@ Load Balancer Controller). Argo Rollouts is the Argo-world equivalent.
 
 ## 3. Prerequisites
 
-**In the cluster**
+![Prerequisites: the HTTPS Gateway (lesson 4), Prometheus with Hubble HTTP metrics (lesson 7), podinfo from the mirror with image automation (lessons 8 and 9); kubectl, helm, flux, curl, jq, sofka or k9s](images/10-prerequisites.svg)
 
-| Needs | From |
-| --- | --- |
-| The HTTPS Gateway | [Lesson 4](04-cert-manager.md) |
-| Prometheus, with Hubble's `httpV2` metrics and `labelsContext` | [Lesson 7](07-monitoring.md) |
-| podinfo from the local registry, with image automation | [Lessons 8](08-registry.md) and [9](09-image-promotion.md) |
+From [lesson 4](04-cert-manager.md), [lesson 7](07-monitoring.md), [lesson 8](08-registry.md) and [lesson 9](09-image-promotion.md); tools from [lesson 0](00-tools.md). Check them:
 
-**On your machine:** `kubectl`, `helm`, `flux`, `curl`, `jq`, and `sofka`
-or `k9s` ([lesson 0](00-tools.md)).
+```bash
+kubectl --context k3d-dev get helmreleases -n monitoring
+flux --context k3d-dev get images all -n podinfo
+```
+
+Expected: the monitoring HelmReleases Ready, and the image objects Ready on `6.7.1`.
 
 ## 4. By hand, for comparison
 

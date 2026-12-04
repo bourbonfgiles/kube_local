@@ -16,15 +16,7 @@ failure posted to a Discord channel.
 `flux bootstrap`, the whole estate is visible in one UI, and failures reach
 you without looking.
 
-```mermaid
-flowchart LR
-  hc["helm-controller"] -->|"installs the chart"| op["Flux Operator<br/>flux-system"]
-  git["Git: FluxInstance flux"] --> op
-  op -->|"installs, upgrades"| ctl["source, kustomize, helm,<br/>notification, image controllers"]
-  ctl -->|"sync ./clusters/dev"| git
-  you["Zen"] -->|"https://flux.kube.internal"| gw["Gateway web"]
-  gw -->|"port 9080"| op
-```
+![helm-controller installs Flux Operator, the FluxInstance in Git sets version and components, the operator runs the Flux controllers, and the Web UI is served through Gateway web](images/06-flux-operator.svg)
 
 helm-controller installs the operator, and the operator runs Flux. The loop
 is intended: each can repair the other.
@@ -76,14 +68,7 @@ it events, and it forwards the ones an Alert selects.
 | `Alert` | What to send: which objects (`eventSources`), which severity, to which Provider |
 | `Receiver` | The other way: a webhook that triggers a reconcile, such as a GitHub push. Not used here |
 
-```mermaid
-flowchart LR
-  ctl["kustomize-, helm-,<br/>source-controller"] -->|"events"| nc["notification-controller"]
-  alert["Alert discord<br/>errors, these objects"] --> nc
-  nc --> prov["Provider discord"]
-  sec["Secret discord-webhook<br/>from SOPS"] --> prov
-  prov -->|"webhook"| dc["Your Discord channel"]
-```
+![Controller events go to notification-controller, Alert discord keeps the errors, Provider discord sends them with the webhook from SOPS, to your Discord channel](images/06-notifications.svg)
 
 The webhook URL is a credential: anyone who has it can post to the channel.
 It goes in Git through SOPS ([lesson 5](05-sops.md)), like the TSIG key.
@@ -103,23 +88,15 @@ here: it's how Flux is increasingly installed in production. What differs:
 
 ## 3. Prerequisites
 
-**In the cluster**
+![Prerequisites: the HTTPS Gateway and infra-dev-config (lesson 4), DNS names (lesson 3), SOPS (lesson 5), a Discord webhook URL; kubectl, helm, flux, hubble, git, curl, sops, sofka or k9s](images/06-prerequisites.svg)
 
-| Needs | From |
-| --- | --- |
-| The HTTPS Gateway and the `infra-dev-config` layer | [Lesson 4](04-cert-manager.md) |
-| DNS names for routes | [Lesson 3](03-external-dns.md) |
-| SOPS, for the webhook URL | [Lesson 5](05-sops.md) |
-
-Check the version Flux runs now. The FluxInstance pins the same minor, so
-the hand-over isn't also an upgrade:
+From [lesson 3](03-external-dns.md), [lesson 4](04-cert-manager.md) and [lesson 5](05-sops.md); tools from [lesson 0](00-tools.md). Check the version Flux runs now. The FluxInstance pins the same minor, so the hand-over isn't also an upgrade:
 
 ```bash
 flux --context k3d-dev version
 ```
 
-**On your machine:** `kubectl`, `helm`, `flux`, `hubble`, `git`, `curl`,
-`sops`, and `sofka` or `k9s` ([lesson 0](00-tools.md)).
+Expected: the `flux` CLI and every controller on the same minor.
 
 **In Discord:** a server where you can manage webhooks, and a channel for the
 alerts. Server Settings > Integrations > Webhooks > New Webhook, pick the

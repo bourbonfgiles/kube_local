@@ -14,16 +14,7 @@ and, last, Cilium itself managed by Flux.
 **Why:** from here on, Git is the only way into the cluster. You push, Flux
 pulls and applies, and every change has a commit behind it.
 
-```mermaid
-flowchart LR
-  gh["GitHub<br/>kube_local master"] -->|"pull every 1m"| src["source-controller<br/>GitRepository flux-system"]
-  oci["ghcr.io chart"] -->|"pull"| src2["source-controller<br/>OCIRepository podinfo"]
-  src -->|"artifact"| ks["kustomize-controller<br/>Kustomization per path"]
-  ks -->|"apply, prune"| objs["Namespaces, Gateway,<br/>HelmReleases, ConfigMaps"]
-  objs --> hc["helm-controller<br/>HelmRelease podinfo"]
-  src2 -->|"chart"| hc
-  hc -->|"install/upgrade"| rel["podinfo Deployment, Service"]
-```
+![source-controller pulls GitRepository flux-system, kustomize-controller applies each Kustomization, helm-controller installs HelmRelease podinfo, and podinfo runs](images/02-flux.svg)
 
 ## 1. Concepts
 
@@ -90,13 +81,7 @@ Kustomization `flux-system` applies `clusters/dev/`, which holds one
 Kustomization per layer. Each points at a folder and can wait for another
 with `spec.dependsOn`:
 
-```mermaid
-flowchart LR
-  fs["flux-system<br/>./clusters/dev"] --> ib["infra-base<br/>./infrastructure/base"]
-  ib --> il["infra-dev<br/>./infrastructure/dev"]
-  ib --> ab["apps-base<br/>./apps/base"]
-  ab --> al["apps-dev<br/>./apps/dev"]
-```
+![Kustomization layers: flux-system, then infra-base, then infra-dev and apps-base, then apps-dev after apps-base](images/02-layers.svg)
 
 Add each layer when its folder has its first file: kustomize-controller
 can't apply a path that isn't in Git.
@@ -158,22 +143,15 @@ tokens and keys.
 
 ## 3. Prerequisites
 
-**In the cluster:** the platform from `bootstrap.sh`, with nothing left from
-lesson 1.
+![Prerequisites: the platform from bootstrap.sh with nothing left from lesson 1, and lesson 1's gateway.yaml; flux, kubectl, helm, git, jq, sofka or k9s and a GitHub token on your machine](images/02-prerequisites.svg)
+
+The Gateway file is kept from [lesson 1](01-cilium.md); the token is made in step 5.1 and not kept. Tools from [lesson 0](00-tools.md). Check the cluster:
 
 ```bash
 flux --context k3d-dev check --pre
 ```
 
-**On your machine**
-
-| Tool | Why |
-| --- | --- |
-| `flux` | Install, bootstrap, and everything kubectl can't do |
-| `kubectl`, `helm`, `git`, `jq` | As usual |
-| `sofka` or `k9s` | [Lesson 0](00-tools.md) |
-| A GitHub fine-grained token | Only for bootstrap; made in step 5.1 and not kept |
-| `~/repos/personal/scratch/01/gateway.yaml` | Kept from [lesson 1](01-cilium.md) |
+Expected: every check passes.
 
 ## 4. By hand, for comparison
 

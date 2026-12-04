@@ -15,14 +15,7 @@ JVM spends time on, taken with BPF from the host.
 BPF Performance Tools book. Rootful Podman shares the host's PID view, so
 the JVM is an ordinary process to tools on your machine.
 
-```mermaid
-flowchart LR
-  client["Minecraft client<br/>on your LAN"] -->|"host :25565"| k3d["k3d port mapping"]
-  k3d -->|"NodePort 30000"| svc["Service minecraft"]
-  svc --> pod["JVM in the pod"]
-  pod --> pvc["PVC world data"]
-  bpf["BCC / bpftrace<br/>on the host"] -.->|"same PID view"| pod
-```
+![A Minecraft client on your LAN reaches host port 25565, k3d maps it to NodePort 30000 and Service minecraft, the JVM in the pod; BCC and bpftrace profile it from the host](images/15-minecraft.svg)
 
 ## 1. Concepts
 
@@ -45,18 +38,15 @@ JVM service.
 
 ## 3. Prerequisites
 
-**In the cluster:** Flux ([lesson 2](02-flux.md)) and about 3 GB of spare
-memory. Host port 25565 is already mapped to node port 30000 by the dotfiles
-k3d config.
+![Prerequisites: Flux (lesson 2), about 3 GB of spare memory, host port 25565 mapped by dotfiles; kubectl, helm, flux, git, sofka or k9s, bpftrace, BCC tools and a Minecraft Java client](images/15-prerequisites.svg)
 
-**On your machine**
+From [lesson 2](02-flux.md) and the dotfiles k3d config; tools from [lesson 0](00-tools.md). `bpftrace` and the BCC tools in `/usr/share/bcc/tools/` are built into the os_build image. Check the memory:
 
-| Tool | Why |
-| --- | --- |
-| `kubectl`, `helm`, `flux`, `git` | As usual |
-| `sofka` or `k9s` | [Lesson 0](00-tools.md) |
-| `bpftrace`, BCC tools in `/usr/share/bcc/tools/` | Profiling. Built into the os_build image. |
-| A Minecraft Java client | Joining |
+```bash
+kubectl --context k3d-dev top nodes
+```
+
+Expected: about 3 GB free across the workers.
 
 ## 4. By hand, for comparison
 

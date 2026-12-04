@@ -14,15 +14,7 @@ decisions it would on EKS, on fake nodes that cost nothing.
 **Why:** Karpenter is the node autoscaler on most EKS clusters. NodePools
 and disruption behave the same here, without paying for instances.
 
-```mermaid
-flowchart LR
-  pending["Pods Pending<br/>(no node fits)"] --> k["Karpenter"]
-  k -->|"bin-pack, pick cheapest types"| nc["NodeClaim"]
-  nc --> prov["Provider<br/>EC2 on AWS, KWOK here"]
-  prov --> node["Node"]
-  node --> sched["Scheduler binds the pods"]
-  k -.->|"underused nodes"| cons["Consolidation:<br/>cordon, drain, delete"]
-```
+![Pending pods, Karpenter picks instance types, a NodeClaim, the KWOK provider delivers a Node, the scheduler binds the pods; later, consolidation removes underused nodes](images/14-karpenter.svg)
 
 ## 1. Concepts
 
@@ -57,15 +49,16 @@ learnt here carry over unchanged.
 
 ## 3. Prerequisites
 
-**In the cluster**
+![Prerequisites: Flux and Kustomization infra-dev-config (lesson 4), the local registry (lesson 8); git, go, ko, kwok, make, skopeo, jq, kubectl, helm, flux, sofka or k9s](images/14-prerequisites.svg)
 
-| Needs | From |
-| --- | --- |
-| Flux and Kustomization `infra-dev-config` | [Lesson 4](04-cert-manager.md) |
-| The local registry | [Lesson 8](08-registry.md) |
+From [lesson 4](04-cert-manager.md) and [lesson 8](08-registry.md); tools from [lesson 0](00-tools.md). Check them:
 
-**On your machine:** `git`, `go`, `ko`, `kwok`, `make`, `skopeo`, `jq`,
-`kubectl`, `helm`, `flux`, and `sofka` or `k9s` ([lesson 0](00-tools.md)).
+```bash
+kubectl --context k3d-dev get kustomization infra-dev-config -n flux-system
+curl -s localhost:5050/v2/_catalog | jq
+```
+
+Expected: `infra-dev-config` Ready, and the registry answering.
 
 ## 4. By hand, for comparison
 

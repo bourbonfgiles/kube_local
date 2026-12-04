@@ -15,12 +15,7 @@ and a clear picture of tags versus digests.
 from the internet directly. Lesson 9 promotes images from this mirror, and
 lesson 14 builds into it.
 
-```mermaid
-flowchart LR
-  up["ghcr.io/stefanprodan/podinfo"] -->|"skopeo copy --all"| reg["Registry container<br/>localhost:5050 from your machine"]
-  reg -->|"k3d-registry.localhost:5000"| nodes["containerd on each node"]
-  nodes --> pods["Pods"]
-```
+![skopeo copies the upstream podinfo image into the registry container, which nodes reach as k3d-registry.localhost:5000, and pods pull from it](images/08-registry.svg)
 
 ## 1. Concepts
 
@@ -60,16 +55,15 @@ rule or a pipeline running the same `skopeo copy`.
 
 ## 3. Prerequisites
 
-**In the cluster:** the registry container (dotfiles creates it with the
-cluster), and podinfo from [lesson 2](02-flux.md).
+![Prerequisites: the registry container from dotfiles and podinfo from lesson 2; skopeo, curl, jq, kubectl, sofka or k9s](images/08-prerequisites.svg)
+
+podinfo from [lesson 2](02-flux.md); tools from [lesson 0](00-tools.md). `skopeo` is in the Bazzite base image (`brew install skopeo` on macOS). Check the registry:
 
 ```bash
 curl -s localhost:5050/v2/_catalog | jq
 ```
 
-**On your machine:** `skopeo` (Bazzite base image; `brew install skopeo` on
-macOS), `curl`, `jq`, `kubectl`, and `sofka` or `k9s`
-([lesson 0](00-tools.md)).
+Expected: a JSON `repositories` list, even an empty one.
 
 ## 4. By hand, for comparison
 

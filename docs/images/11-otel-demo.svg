@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 766" width="900" height="766" role="img" aria-labelledby="t">
+  <title id="t">The shop, by layer</title>
+  <style>
+    .frame { fill: none; stroke: #d0d7de; }
+    .card { fill: #f6f8fa; stroke: #d0d7de; }
+    .done { fill: #dafbe1; stroke: #aceebb; }
+    .warn { fill: #fff8c5; stroke: #eac54f; }
+    .chip { fill: none; stroke: #d0d7de; }
+    .pick { fill: #0969da; stroke: #0969da; }
+    .head { fill: #1f2328; font: 600 17px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .title { fill: #1f2328; font: 600 18px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .ctrl { fill: #0969da; font: 13px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .desc { fill: #59636e; font: 14px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .chipt { fill: #59636e; font: 14px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .pickt { fill: #ffffff; font: 600 14px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .arrow { stroke: #59636e; stroke-width: 1.5; fill: none; }
+    .tip { fill: #59636e; }
+    .c { text-anchor: middle; }
+    @media (prefers-color-scheme: dark) {
+      .frame { stroke: #3d444d; }
+      .card { fill: #151b23; stroke: #3d444d; }
+      .done { fill: #12261e; stroke: #1f4a33; }
+      .warn { fill: #272115; stroke: #4d3f1a; }
+      .chip { stroke: #3d444d; }
+      .pick { fill: #1f6feb; stroke: #1f6feb; }
+      .head, .title { fill: #f0f6fc; }
+      .ctrl { fill: #4493f8; }
+      .desc, .chipt { fill: #9198a1; }
+      .arrow { stroke: #9198a1; }
+      .tip { fill: #9198a1; }
+    }
+  </style>
+
+  <rect class="frame" x="1" y="1" width="898" height="764" rx="14"/>
+  <text class="head" x="24" y="36">The shop, by layer</text>
+  <rect class="card" x="24" y="60" width="852" height="118" rx="10"/>
+  <text class="title" x="44" y="90">Edge</text>
+  <text class="desc" x="44" y="112">One hostname for the shop and every UI</text>
+  <rect class="chip" x="44" y="126" width="117.5" height="34" rx="17"/>
+  <text class="chipt c" x="102.75" y="148">Gateway web</text>
+  <rect class="chip" x="171.5" y="126" width="194.0" height="34" rx="17"/>
+  <text class="chipt c" x="268.5" y="148">frontend-proxy :8080</text>
+  <rect class="card" x="24" y="190" width="852" height="118" rx="10"/>
+  <text class="title" x="44" y="220">UIs</text>
+  <text class="desc" x="44" y="242">Paths on otel.kube.internal</text>
+  <rect class="chip" x="44" y="256" width="32.5" height="34" rx="17"/>
+  <text class="chipt c" x="60.25" y="278">/</text>
+  <rect class="chip" x="86.5" y="256" width="117.5" height="34" rx="17"/>
+  <text class="chipt c" x="145.25" y="278">/jaeger/ui/</text>
+  <rect class="chip" x="214.0" y="256" width="100.5" height="34" rx="17"/>
+  <text class="chipt c" x="264.25" y="278">/grafana/</text>
+  <rect class="chip" x="324.5" y="256" width="100.5" height="34" rx="17"/>
+  <text class="chipt c" x="374.75" y="278">/loadgen/</text>
+  <rect class="chip" x="435.0" y="256" width="100.5" height="34" rx="17"/>
+  <text class="chipt c" x="485.25" y="278">/feature/</text>
+  <rect class="card" x="24" y="320" width="852" height="162" rx="10"/>
+  <text class="title" x="44" y="350">Services</text>
+  <text class="desc" x="44" y="372">About 20, in a dozen languages, over HTTP and gRPC</text>
+  <rect class="chip" x="44" y="386" width="92.0" height="34" rx="17"/>
+  <text class="chipt c" x="90.0" y="408">frontend</text>
+  <rect class="chip" x="146.0" y="386" width="58.0" height="34" rx="17"/>
+  <text class="chipt c" x="175.0" y="408">cart</text>
+  <rect class="chip" x="214.0" y="386" width="92.0" height="34" rx="17"/>
+  <text class="chipt c" x="260.0" y="408">checkout</text>
+  <rect class="chip" x="316.0" y="386" width="83.5" height="34" rx="17"/>
+  <text class="chipt c" x="357.75" y="408">payment</text>
+  <rect class="chip" x="409.5" y="386" width="92.0" height="34" rx="17"/>
+  <text class="chipt c" x="455.5" y="408">shipping</text>
+  <rect class="chip" x="511.5" y="386" width="92.0" height="34" rx="17"/>
+  <text class="chipt c" x="557.5" y="408">currency</text>
+  <rect class="chip" x="613.5" y="386" width="143.0" height="34" rx="17"/>
+  <text class="chipt c" x="685.0" y="408">recommendation</text>
+  <rect class="chip" x="766.5" y="386" width="41.0" height="34" rx="17"/>
+  <text class="chipt c" x="787.0" y="408">ad</text>
+  <rect class="chip" x="44" y="430" width="66.5" height="34" rx="17"/>
+  <text class="chipt c" x="77.25" y="452">email</text>
+  <rect class="chip" x="120.5" y="430" width="66.5" height="34" rx="17"/>
+  <text class="chipt c" x="153.75" y="452">quote</text>
+  <rect class="card" x="24" y="494" width="852" height="118" rx="10"/>
+  <text class="title" x="44" y="524">Kafka</text>
+  <text class="desc" x="44" y="546">checkout produces to topic orders</text>
+  <rect class="chip" x="44" y="560" width="66.5" height="34" rx="17"/>
+  <text class="chipt c" x="77.25" y="582">kafka</text>
+  <rect class="chip" x="120.5" y="560" width="109.0" height="34" rx="17"/>
+  <text class="chipt c" x="175.0" y="582">accounting</text>
+  <rect class="chip" x="239.5" y="560" width="151.5" height="34" rx="17"/>
+  <text class="chipt c" x="315.25" y="582">fraud-detection</text>
+  <rect class="done" x="24" y="624" width="852" height="118" rx="10"/>
+  <text class="title" x="44" y="654">Telemetry</text>
+  <text class="desc" x="44" y="676">Every service sends OTLP to the collector</text>
+  <rect class="chip" x="44" y="690" width="143.0" height="34" rx="17"/>
+  <text class="chipt c" x="115.5" y="712">otel-collector</text>
+  <rect class="chip" x="197.0" y="690" width="75.0" height="34" rx="17"/>
+  <text class="chipt c" x="234.5" y="712">jaeger</text>
+  <rect class="chip" x="282.0" y="690" width="109.0" height="34" rx="17"/>
+  <text class="chipt c" x="336.5" y="712">prometheus</text>
+  <rect class="chip" x="401.0" y="690" width="83.5" height="34" rx="17"/>
+  <text class="chipt c" x="442.75" y="712">grafana</text>
+  <rect class="chip" x="494.5" y="690" width="109.0" height="34" rx="17"/>
+  <text class="chipt c" x="549.0" y="712">opensearch</text>
+</svg>

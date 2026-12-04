@@ -15,15 +15,7 @@ login from SOPS; and the network as graphs as well as flows.
 **Why:** later lessons decide things from metrics: Flagger promotes or rolls
 back a canary on Hubble's HTTP metrics, and KEDA scales on Kafka lag.
 
-```mermaid
-flowchart LR
-  sm["ServiceMonitors<br/>from any chart"] --> op["Prometheus Operator"]
-  op -->|"writes scrape config"| prom["Prometheus"]
-  prom -->|"scrape /metrics"| t1["cilium-agent :9962"]
-  prom --> t2["hubble metrics :9965"]
-  prom --> t3["node-exporter, kube-state-metrics,<br/>kubelet, podinfo..."]
-  graf["Grafana"] -->|"PromQL"| prom
-```
+![ServiceMonitors become scrape config through the Prometheus Operator, Prometheus scrapes cilium-agent, Hubble and the rest, Grafana queries it with PromQL](images/07-monitoring.svg)
 
 ## 1. Concepts
 
@@ -54,17 +46,15 @@ auth, never on a public route.
 
 ## 3. Prerequisites
 
-**In the cluster**
+![Prerequisites: Cilium under its HelmRelease (lesson 2), SOPS (lesson 5), the Discord Alert (lesson 6), about 2 GB of spare memory; kubectl, helm, flux, hubble, sops, openssl, curl, jq, sofka or k9s](images/07-prerequisites.svg)
 
-| Needs | From |
-| --- | --- |
-| Cilium managed by its HelmRelease | [Lesson 2](02-flux.md) |
-| SOPS, for Grafana's login | [Lesson 5](05-sops.md) |
-| The Discord Alert | [Lesson 6](06-flux-operator.md) |
-| Roughly 2 GB of spare memory | `kubectl --context k3d-dev top nodes` |
+From [lesson 2](02-flux.md), [lesson 5](05-sops.md) and [lesson 6](06-flux-operator.md); tools from [lesson 0](00-tools.md). Check the memory:
 
-**On your machine:** `kubectl`, `helm`, `flux`, `hubble`, `sops`, `openssl`,
-`curl`, `jq`, and `sofka` or `k9s` ([lesson 0](00-tools.md)).
+```bash
+kubectl --context k3d-dev top nodes
+```
+
+Expected: about 2 GB free across the workers.
 
 ## 4. By hand, for comparison
 

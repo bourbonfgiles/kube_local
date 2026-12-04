@@ -10,14 +10,7 @@ request.
 one. Every later lesson exposes its app through a Gateway, so routing has to
 be understood before Flux starts managing it.
 
-```mermaid
-flowchart LR
-  client["curl on your machine"] --> ip["10.89.0.200<br/>LoadBalancer Service"]
-  ip --> gw["Gateway web<br/>Envoy, listener :80"]
-  gw --> route["HTTPRoute demo<br/>host + path + header rules"]
-  route -->|"/ (90%)"| blue["Service blue-podinfo"]
-  route -->|"/green, x-colour, 10%"| green["Service green-podinfo"]
-```
+![curl reaches the LoadBalancer Service 10.89.0.200, then Gateway web, then HTTPRoute demo, which sends / to blue-podinfo and /green, the x-colour header or 10% to green-podinfo](images/01-gateway.svg)
 
 This lesson stays by hand, in `~/repos/personal/scratch/01/`: Cilium must
 exist before Flux can run. [Lesson 2](02-flux.md) moves the Gateway into Git.
@@ -70,15 +63,16 @@ either way; only `gatewayClassName` changes.
 
 ## 3. Prerequisites
 
-**In the cluster**
+![Prerequisites: Cilium healthy and GatewayClass cilium accepted, both from bootstrap.sh; kubectl, helm, cilium, hubble, curl, jq, sofka or k9s on your machine](images/01-prerequisites.svg)
 
-| Needs | Check |
-| --- | --- |
-| Cilium healthy | `cilium --context k3d-dev status` is all green |
-| GatewayClass `cilium` accepted | `kubectl --context k3d-dev get gatewayclasses` shows `ACCEPTED True` |
+Both come from `bootstrap.sh`; the tools from [lesson 0](00-tools.md). Check them:
 
-**On your machine:** `kubectl`, `helm`, `cilium`, `hubble`, `curl`, `jq`,
-and `sofka` or `k9s` ([lesson 0](00-tools.md)).
+```bash
+cilium --context k3d-dev status
+kubectl --context k3d-dev get gatewayclasses
+```
+
+Expected: every Cilium component OK, and GatewayClass `cilium` `ACCEPTED True`.
 
 ## 4. Look around first
 

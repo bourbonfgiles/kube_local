@@ -15,14 +15,7 @@ all switched on and off by one value in Git.
 before a real failure does. One switch in Git makes it safe to leave
 installed.
 
-```mermaid
-flowchart LR
-  sched["Schedule pod-kill<br/>@every 5m"] --> ctrl["chaos-controller-manager"]
-  ctrl -->|"creates"| exp["PodChaos"]
-  exp --> daemon["chaos-daemon<br/>on the target's node"]
-  daemon -->|"kill / tc / stress<br/>via containerd"| pod["Target pod"]
-  dash["chaos-dashboard :2333"] --> ctrl
-```
+![Kustomization chaos sets the pause switch, Schedule pod-kill runs every 5 minutes, chaos-controller-manager creates a PodChaos, chaos-daemon kills a pod in otel-demo](images/16-chaos.svg)
 
 ## 1. Concepts
 
@@ -58,16 +51,15 @@ goes away.
 
 ## 3. Prerequisites
 
-**In the cluster:** Flux ([lesson 2](02-flux.md)) and something worth
-breaking: the OpenTelemetry Demo ([lesson 11](11-otel-demo.md)) shows
-failures clearly in Jaeger and Grafana.
+![Prerequisites: Flux (lesson 2) and the OpenTelemetry Demo (lesson 11); kubectl, helm, flux, git, sofka or k9s](images/16-prerequisites.svg)
+
+From [lesson 2](02-flux.md) and [lesson 11](11-otel-demo.md); tools from [lesson 0](00-tools.md). Check the shop:
 
 ```bash
 kubectl --context k3d-dev get pods -n otel-demo
 ```
 
-**On your machine:** `kubectl`, `helm`, `flux`, `git`, and `sofka` or `k9s`
-([lesson 0](00-tools.md)).
+Expected: every pod Running.
 
 ## 4. By hand, for comparison
 

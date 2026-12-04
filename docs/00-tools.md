@@ -9,12 +9,7 @@ for working out **why** something is broken before reading its YAML.
 the `kubectl` command, then one `sofka / k9s:` line with the keys, so they
 need to be familiar first.
 
-```mermaid
-flowchart LR
-  kubectl["kubectl<br/>one request, then exit"] --> api["API server<br/>k3d-dev"]
-  sofka["sofka<br/>watches; Flux and Helm<br/>through the API directly"] --> api
-  k9s["k9s<br/>watches; Flux via plugins<br/>that run the flux CLI"] --> api
-```
+![kubectl, sofka and k9s all talk to the same API server: kubectl makes one request and exits; sofka and k9s watch](images/00-three-views.svg)
 
 ## 1. Concepts
 
@@ -49,16 +44,16 @@ either with `--readonly` against a shared cluster.
 
 ## 3. Prerequisites
 
-**In the cluster:** nothing. metrics-server (k3s ships it) adds CPU and
-memory columns to both TUIs.
+![Prerequisites: nothing in the cluster; kubectl, sofka and k9s on your machine](images/00-prerequisites.svg)
 
-**On your machine:** `kubectl`, `sofka` and `k9s` from the dotfiles
-brewfile. This page was written against sofka 0.32.0 and k9s 0.51.0:
+The tools come from the dotfiles brewfile. This page was written against sofka 0.32.0 and k9s 0.51.0:
 
 ```bash
 sofka --version
 k9s version --short
 ```
+
+Expected: a version for each. Keys can move between releases.
 
 ## 4. Start the tools
 
@@ -121,14 +116,7 @@ Both TUIs list every key for the current view with `?`.
 
 k9s shows the state; sofka also reads it for you. The loop:
 
-```mermaid
-flowchart LR
-  faults["ctrl-z<br/>only what's broken"] --> x["X<br/>why"]
-  x -->|"⏎ on a finding"| ev["the pod, E events, l logs"]
-  x --> t["T<br/>what changed, and when"]
-  t --> diff[":diff<br/>the change itself"]
-  x -->|"Flux-managed?"| gitops[":gitops<br/>Kustomization, HelmRelease, source"]
-```
+![Troubleshooting in sofka: ctrl-z for what is broken, X for why, then the evidence (⏎, E, l), what changed (T, :diff), or who manages it (:gitops)](images/00-troubleshoot.svg)
 
 | Key / command | Answers | Notes |
 | --- | --- | --- |

@@ -20,18 +20,7 @@ it's wanted, and WireGuard encrypting what isn't meshed.
 there to the Service, and between every pod, traffic is plain HTTP over
 VXLAN on `k3d0`.
 
-```mermaid
-flowchart TB
-  subgraph l7["L7: service mesh (optional)"]
-    mesh["Istio ambient / Linkerd / Cilium's Envoy<br/>mTLS identity, retries, L7 authz"]
-  end
-  subgraph l3["L3/L4: Cilium, always"]
-    cni["CNI, kube-proxy replacement,<br/>NetworkPolicy, Gateway API, Hubble"]
-    wg["WireGuard / IPsec<br/>node-to-node encryption"]
-  end
-  mesh --> cni
-  wg --- cni
-```
+![Istio ambient at L7 (ztunnel, waypoints, istiod) on top of Cilium at L3/L4 (CNI, kube-proxy replacement, NetworkPolicy, Gateway API, Hubble, WireGuard)](images/12-istio-ambient.svg)
 
 ## 1. Concepts
 
@@ -108,12 +97,15 @@ The reasoning is in [ADR 0004: Istio ambient beside Cilium](adr/0004-istio-ambie
 
 ## 3. Prerequisites
 
-**In the cluster:** lessons 0 to 11 done. The OpenTelemetry Demo
-([lesson 11](11-otel-demo.md)) is the traffic to encrypt and mesh.
+![Prerequisites: lessons 0 to 11 done, the OpenTelemetry Demo as traffic to mesh; kubectl, helm, flux, cilium, hubble, istioctl, tcpdump, sofka or k9s](images/12-prerequisites.svg)
 
-**On your machine:** `kubectl`, `helm`, `flux`, `cilium`, `hubble`, and
-`sofka` or `k9s`. For E: `istioctl`. For G: `linkerd`. `tcpdump` (from the
-base image) to see the wire before and after.
+The shop is from [lesson 11](11-otel-demo.md). For option E `istioctl`, for G `linkerd`; `tcpdump` is in the base image. Check the shop:
+
+```bash
+kubectl --context k3d-dev get pods -n otel-demo
+```
+
+Expected: every pod Running.
 
 ## 5. Configure: what it touches
 

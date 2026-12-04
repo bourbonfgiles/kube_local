@@ -15,14 +15,7 @@ kustomize-controller decrypting them into the cluster.
 loses. With SOPS, Git holds every Secret too, and nothing in the cluster is
 made by hand except the decryption key.
 
-```mermaid
-flowchart LR
-  you["You: sops --encrypt<br/>to your key and the cluster's"] --> git["Git<br/>data: ENC[AES256_GCM,...]"]
-  git --> kc["kustomize-controller<br/>decryption: sops"]
-  key["Secret sops-age<br/>the cluster's private key"] --> kc
-  kc --> sec["Secret in the cluster<br/>plain values"]
-  ring["Your keyring<br/>your private key"] -.->|"sops --decrypt, edit"| git
-```
+![sops encrypts to your key and the cluster key, Git holds ciphertext, kustomize-controller decrypts with Secret sops-age, and a plain Secret lands in the cluster](images/05-sops.svg)
 
 ## 1. Concepts
 
@@ -60,24 +53,17 @@ access, or for people outside AWS.
 
 ## 3. Prerequisites
 
-**In the cluster:** lessons 0 to 4 done. This lesson moves their two
-hand-made Secrets into Git:
+![Prerequisites: the hand-made Secrets external-dns/externaldns-tsig (lesson 3) and cert-manager/local-ca (lesson 4), SOPS_AGE_KEY_CMD from dotfiles; sops, age, age-keygen, secret-tool, mkcert, kubectl, flux, git, sofka or k9s](images/05-prerequisites.svg)
 
-| Secret | Made in |
-| --- | --- |
-| `external-dns/externaldns-tsig` | [Lesson 3](03-external-dns.md) |
-| `cert-manager/local-ca` | [Lesson 4](04-cert-manager.md) |
-
-**On your machine:** `sops`, `age` and `age-keygen` (comes with `age`),
-`secret-tool` (in the image), `mkcert`, `kubectl`, `flux`, `git`, and
-`sofka` or `k9s` ([lesson 0](00-tools.md)). `SOPS_AGE_KEY_CMD` set from
-dotfiles:
+This lesson moves the two Secrets from [lesson 3](03-external-dns.md) and [lesson 4](04-cert-manager.md) into Git. `age-keygen` comes with `age`; `secret-tool` is in the image; tools from [lesson 0](00-tools.md). Check them:
 
 ```bash
+kubectl --context k3d-dev get secret -n external-dns externaldns-tsig
+kubectl --context k3d-dev get secret -n cert-manager local-ca
 echo $SOPS_AGE_KEY_CMD
 ```
 
-Expected: `secret-tool lookup service sops-age`.
+Expected: both Secrets listed, and `secret-tool lookup service sops-age`.
 
 ## 4. By hand, for comparison
 

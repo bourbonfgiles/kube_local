@@ -15,18 +15,7 @@ Hubble.
 **Why:** a realistic microservices estate with telemetry everywhere, to
 deploy and take apart. Lessons 13 and 16 scale and break it.
 
-```mermaid
-flowchart LR
-  you["Browser"] --> gw["Gateway web"] --> proxy["frontend-proxy :8080"]
-  proxy --> fe["frontend"]
-  proxy -->|"/jaeger/ui/ /grafana/<br/>/loadgen/ /feature/"| uis["UIs"]
-  fe --> cart & checkout & rec["recommendation"] & ad
-  checkout --> payment & shipping & currency & email
-  checkout -->|"Kafka: orders"| kafka["kafka"]
-  kafka --> accounting & fraud["fraud-detection"]
-  fe & checkout & payment -.->|"OTLP"| col["otel-collector"]
-  col -.-> jaeger & prom["prometheus"]
-```
+![The shop by layer: edge (Gateway web, frontend-proxy), UIs, about 20 services, Kafka with accounting and fraud-detection, and telemetry (collector, Jaeger, Prometheus, Grafana, OpenSearch)](images/11-otel-demo.svg)
 
 ## 1. Concepts
 
@@ -52,15 +41,15 @@ Prometheus.
 
 ## 3. Prerequisites
 
-**In the cluster:** Flux, the HTTPS Gateway and ExternalDNS (lessons 2-4),
-and about 6 GB of free memory:
+![Prerequisites: Flux, the HTTPS Gateway and ExternalDNS (lessons 2 to 4), about 6 GB of free memory; kubectl, helm, flux, hubble, curl, openssl, sofka or k9s](images/11-prerequisites.svg)
+
+From [lesson 2](02-flux.md) to [lesson 4](04-cert-manager.md); tools from [lesson 0](00-tools.md). Check the memory:
 
 ```bash
 kubectl --context k3d-dev top nodes
 ```
 
-**On your machine:** `kubectl`, `helm`, `flux`, `hubble`, `curl`, `openssl`,
-and `sofka` or `k9s` ([lesson 0](00-tools.md)).
+Expected: about 6 GB free across the workers.
 
 ## 4. By hand, for comparison
 

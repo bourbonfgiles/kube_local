@@ -14,16 +14,7 @@ back in when it clears, instead of on CPU.
 **Why:** a queue worker's real signal is how much work is waiting. CPU says
 little about it, and that signal lives outside Kubernetes.
 
-```mermaid
-flowchart LR
-  checkout["checkout"] -->|"produce"| topic["Kafka topic orders"]
-  topic -->|"consume, group accounting"| acc["Deployment accounting"]
-  so["ScaledObject accounting"] --> op["keda-operator"]
-  op -->|"read lag"| topic
-  op -->|"creates"| hpa["HPA keda-hpa-accounting"]
-  ms["keda-operator-metrics-apiserver"] -->|"lag as external metric"| hpa
-  hpa -->|"replicas"| acc
-```
+![checkout produces to Kafka topic orders, accounting consumes, ScaledObject accounting reads the lag, KEDA feeds it to HPA keda-hpa-accounting, accounting scales from 1 to 3](images/13-keda.svg)
 
 ## 1. Concepts
 
@@ -49,15 +40,16 @@ TriggerAuthentication with `podIdentity`).
 
 ## 3. Prerequisites
 
-**In the cluster**
+![Prerequisites: the OpenTelemetry Demo (lesson 11) and metrics-server from k3s; kubectl, helm, flux, sofka or k9s](images/13-prerequisites.svg)
 
-| Needs | From | Check |
-| --- | --- | --- |
-| The OpenTelemetry Demo in `otel-demo` | [Lesson 11](11-otel-demo.md) | `kubectl --context k3d-dev get deploy accounting kafka -n otel-demo` |
-| metrics-server | k3s ships it | `kubectl --context k3d-dev top nodes` |
+From [lesson 11](11-otel-demo.md) and k3s; tools from [lesson 0](00-tools.md). Check them:
 
-**On your machine:** `kubectl`, `helm`, `flux`, and `sofka` or `k9s`
-([lesson 0](00-tools.md)).
+```bash
+kubectl --context k3d-dev get deploy accounting kafka -n otel-demo
+kubectl --context k3d-dev top nodes
+```
+
+Expected: both Deployments ready, and CPU and memory for every node.
 
 ## 4. By hand, for comparison
 

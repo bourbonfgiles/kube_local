@@ -10,14 +10,7 @@ GitOps, with a written lesson for every product on it.
 | [Decisions](docs/adr/README.md) | What was picked, what it costs, what changes on EKS |
 | [CI](.github/workflows/validate.yaml) | Every Flux layer built offline and validated against Kubernetes and CRD schemas |
 
-```mermaid
-flowchart LR
-  git["Git<br/>this repo"] --> flux["Flux"]
-  flux --> infra["Platform<br/>Cilium, ExternalDNS, cert-manager,<br/>SOPS, monitoring, registry"]
-  flux --> apps["Workloads<br/>OTel shop, KEDA, Karpenter,<br/>Flagger canaries"]
-  infra --> gw["Cilium Gateway<br/>HTTPS *.kube.internal"]
-  gw --> apps
-```
+![Git, run by Flux: source-, kustomize- and helm-controller apply the platform (infrastructure/) and workloads (apps/), served through the Cilium Gateway on HTTPS *.kube.internal](docs/images/readme-gitops.svg)
 
 ## Here and on EKS
 
@@ -80,14 +73,7 @@ kube-create
 
 `bootstrap.sh` is re-runnable and only targets the `k3d-dev` context.
 
-```mermaid
-flowchart LR
-  empty["Empty cluster<br/>nodes NotReady"] --> crds["Gateway API CRDs"]
-  crds --> cilium["Cilium<br/>Flux's version and values"]
-  cilium --> ready["Nodes Ready<br/>LB pool applied"]
-  ready --> dns["TSIG key + BIND<br/>kube.internal"]
-  dns --> handoff["Ready for Flux"]
-```
+![What bootstrap.sh does: empty cluster, Gateway API CRDs, Cilium with Flux's version and values, nodes Ready with the LB pool, TSIG key and BIND, ready for Flux](docs/images/readme-bootstrap.svg)
 
 ## What the cluster provides
 
