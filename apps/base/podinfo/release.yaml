@@ -18,4 +18,4 @@ spec:
       name: podinfo-values-${CLUSTER_NAME}
   values:
     image:
-      tag: 6.7.0 # {"$imagepolicy": "podinfo:podinfo:tag"}
+      tag: 6.7.1 # {"$imagepolicy": "podinfo:podinfo:tag"}
