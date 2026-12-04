@@ -3,6 +3,12 @@
 > You end up with: the TSIG and CA Secrets stored encrypted in this public
 > repo, and Flux decrypting them into the cluster.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 SOPS encrypts the *values* in a YAML file and leaves the keys readable, so a
@@ -25,16 +31,16 @@ flowchart LR
 | --- | --- | --- |
 | Your private key | The login keyring (oo7 on Fedora 45, through the Secret Service API), read by sops through `SOPS_AGE_KEY_CMD` | Never a file on disk, never shared |
 | The cluster's private key | Only Secret `flux-system/sops-age` | Made new with each cluster |
-| Public keys | `~/repos/personal/kube_local/.sops.yaml` in the repo | Anyone can encrypt with them |
-| `~/repos/personal/kube_local/.sops.yaml` | Repo root | Which files to encrypt, which fields, to which keys |
-| Encrypted Secret | `~/repos/personal/kube_local/secrets/dev/*.yaml` | Safe to commit |
+| Public keys | `.sops.yaml` in the repo | Anyone can encrypt with them |
+| `.sops.yaml` | Repo root | Which files to encrypt, which fields, to which keys |
+| Encrypted Secret | `secrets/dev/*.yaml` | Safe to commit |
 
 Flux decrypts at apply time, in memory. The plaintext only ever exists in the
 cluster's Secret.
 
 ## On EKS
 
-SOPS with an AWS KMS key instead of age: `~/repos/personal/kube_local/.sops.yaml` names the KMS ARN, and
+SOPS with an AWS KMS key instead of age: `.sops.yaml` names the KMS ARN, and
 kustomize-controller gets an IAM role allowed to decrypt with it. Nothing to
 copy into the cluster by hand. The other common choice is External Secrets
 Operator reading AWS Secrets Manager, so secrets never touch Git at all.
@@ -75,12 +81,12 @@ does.
 
 | Kind | Name | File |
 | --- | --- | --- |
-| SOPS rules | | `~/repos/personal/kube_local/.sops.yaml` |
+| SOPS rules | | `.sops.yaml` |
 | Your key | The login keyring, `service sops-age` | By hand, once per machine |
 | Secret | `flux-system/sops-age` | By hand, once per cluster: a new key each time |
-| Kustomization | `secrets` | `~/repos/personal/kube_local/clusters/dev/secrets.yaml` |
-| Secret, encrypted | `external-dns/externaldns-tsig` | `~/repos/personal/kube_local/secrets/dev/external-dns-tsig.yaml` |
-| Secret, encrypted | `cert-manager/local-ca` | `~/repos/personal/kube_local/secrets/dev/cert-manager-local-ca.yaml` |
+| Kustomization | `secrets` | `clusters/dev/secrets.yaml` |
+| Secret, encrypted | `external-dns/externaldns-tsig` | `secrets/dev/external-dns-tsig.yaml` |
+| Secret, encrypted | `cert-manager/local-ca` | `secrets/dev/cert-manager-local-ca.yaml` |
 
 ### 1. Your key, in the keyring
 
@@ -132,9 +138,9 @@ sops --encrypt --in-place --age 'age1...,age1...' \
 `.sops.yaml` holds those flags once. sops takes the first rule whose
 `path_regex` matches the file.
 
-**Write `~/repos/personal/kube_local/.sops.yaml`**
+**Write `.sops.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/.sops.yaml
+# .sops.yaml
 creation_rules:
   - path_regex: secrets/.*\.yaml$
     encrypted_regex: ^(data|stringData)$
@@ -179,23 +185,23 @@ empty file, never a plaintext one.
 The TSIG Secret:
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/secrets/dev
-f=~/repos/personal/kube_local/secrets/dev/external-dns-tsig.yaml
+mkdir -p secrets/dev
+f=secrets/dev/external-dns-tsig.yaml
 kubectl --context k3d-dev -n external-dns create secret generic externaldns-tsig \
   --from-literal=secret="$(kubectl --context k3d-dev -n dns get secret externaldns-tsig \
     -o jsonpath='{.data.secret}' | base64 -d)" \
   --dry-run=client -o yaml \
-  | sops --config ~/repos/personal/kube_local/.sops.yaml encrypt --filename-override "$f" > "$f"
+  | sops --config .sops.yaml encrypt --filename-override "$f" > "$f"
 ```
 
 The CA the same way:
 
 ```sh
-f=~/repos/personal/kube_local/secrets/dev/cert-manager-local-ca.yaml
+f=secrets/dev/cert-manager-local-ca.yaml
 kubectl --context k3d-dev -n cert-manager create secret tls local-ca \
   --cert="$(mkcert -CAROOT)/rootCA.pem" --key="$(mkcert -CAROOT)/rootCA-key.pem" \
   --dry-run=client -o yaml \
-  | sops --config ~/repos/personal/kube_local/.sops.yaml encrypt --filename-override "$f" > "$f"
+  | sops --config .sops.yaml encrypt --filename-override "$f" > "$f"
 cat "$f"
 ```
 
@@ -204,9 +210,9 @@ records how to decrypt it.
 
 ### 5. The Kustomization that decrypts
 
-**Write `~/repos/personal/kube_local/clusters/dev/secrets.yaml`**
+**Write `clusters/dev/secrets.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/clusters/dev/secrets.yaml
+# clusters/dev/secrets.yaml
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -230,9 +236,9 @@ spec:
 ### 6. Push and look
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/.sops.yaml ~/repos/personal/kube_local/clusters/dev/secrets.yaml ~/repos/personal/kube_local/secrets/
-git -C ~/repos/personal/kube_local commit -m "Encrypted secrets with SOPS"
-git -C ~/repos/personal/kube_local push
+git add .sops.yaml clusters/dev/secrets.yaml secrets/
+git commit -m "Encrypted secrets with SOPS"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev -n flux-system get kustomization secrets
 kubectl --context k3d-dev -n external-dns get secret externaldns-tsig -o yaml
@@ -251,13 +257,13 @@ k9s `Shift-q` (dotfiles plugin).
 A throwaway Secret, committed encrypted and removed at the end.
 
 ```sh
-f=~/repos/personal/kube_local/secrets/dev/demo.yaml
+f=secrets/dev/demo.yaml
 kubectl --context k3d-dev -n default create secret generic demo \
   --from-literal=password=hunter2 --dry-run=client -o yaml \
-  | sops --config ~/repos/personal/kube_local/.sops.yaml encrypt --filename-override "$f" > "$f"
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/secrets/dev/demo.yaml
-git -C ~/repos/personal/kube_local commit -m "SOPS demo secret"
-git -C ~/repos/personal/kube_local push
+  | sops --config .sops.yaml encrypt --filename-override "$f" > "$f"
+git add secrets/dev/demo.yaml
+git commit -m "SOPS demo secret"
+git push
 flux --context k3d-dev reconcile kustomization secrets --with-source
 kubectl --context k3d-dev -n default get secret demo -o jsonpath='{.data.password}' | base64 -d
 ```
@@ -270,17 +276,17 @@ sofka / k9s: `:secrets default`, `x` on `demo`
 
 | Do | What happens |
 | --- | --- |
-| `sops set ~/repos/personal/kube_local/secrets/dev/demo.yaml '["data"]["password"]' "\"$(printf hunter3 \| base64)\""`, then `git diff` | Only that value's ciphertext and `sops.mac` change. `sops <file>` does the same in your editor, decrypted, and re-encrypts on save. |
+| `sops set secrets/dev/demo.yaml '["data"]["password"]' "\"$(printf hunter3 \| base64)\""`, then `git diff` | Only that value's ciphertext and `sops.mac` change. `sops <file>` does the same in your editor, decrypted, and re-encrypts on save. |
 | Encrypt a copy without `encrypted_regex`, in `~/repos/personal/scratch/05/` | Every value is encrypted, `metadata.name` too: Kubernetes rejects the file, and nobody reviewing it can tell what it is. |
-| `env -u SOPS_AGE_KEY_CMD sops --decrypt ~/repos/personal/kube_local/secrets/dev/demo.yaml` | Fails, as on any machine without a key. The cluster doesn't notice: it has its own. |
-| `SOPS_AGE_KEY="$(kubectl --context k3d-dev -n flux-system get secret sops-age -o jsonpath='{.data.age\.agekey}' \| base64 -d)" env -u SOPS_AGE_KEY_CMD sops --decrypt ~/repos/personal/kube_local/secrets/dev/demo.yaml` | Works too: the cluster's key alone opens the file, as yours does. |
+| `env -u SOPS_AGE_KEY_CMD sops --decrypt secrets/dev/demo.yaml` | Fails, as on any machine without a key. The cluster doesn't notice: it has its own. |
+| `SOPS_AGE_KEY="$(kubectl --context k3d-dev -n flux-system get secret sops-age -o jsonpath='{.data.age\.agekey}' \| base64 -d)" env -u SOPS_AGE_KEY_CMD sops --decrypt secrets/dev/demo.yaml` | Works too: the cluster's key alone opens the file, as yours does. |
 
 ### 1. Remove it
 
 ```sh
-git -C ~/repos/personal/kube_local rm ~/repos/personal/kube_local/secrets/dev/demo.yaml
-git -C ~/repos/personal/kube_local commit -m "Drop the SOPS demo secret"
-git -C ~/repos/personal/kube_local push
+git rm secrets/dev/demo.yaml
+git commit -m "Drop the SOPS demo secret"
+git push
 flux --context k3d-dev reconcile kustomization secrets --with-source
 kubectl --context k3d-dev -n default get secret demo
 ```
@@ -289,22 +295,22 @@ kubectl --context k3d-dev -n default get secret demo
 
 ## Exercises
 
-1. Edit the TSIG Secret with `sops ~/repos/personal/kube_local/secrets/dev/external-dns-tsig.yaml`, push,
+1. Edit the TSIG Secret with `sops secrets/dev/external-dns-tsig.yaml`, push,
    and watch ExternalDNS's updates start failing. Put it back.
 2. Rebuild the cluster. Its key went with it, and Git's files are still
    encrypted to the old one. Make a new key (step 2), replace the cluster's
-   public key in `~/repos/personal/kube_local/.sops.yaml`, re-key every file
+   public key in `.sops.yaml`, re-key every file
    with your own key, commit and push. Everything else comes back on its own.
 
    ```sh
-   for f in ~/repos/personal/kube_local/secrets/dev/*.yaml; do
-     sops --config ~/repos/personal/kube_local/.sops.yaml updatekeys -y "$f"
+   for f in secrets/dev/*.yaml; do
+     sops --config .sops.yaml updatekeys -y "$f"
    done
    ```
 
 3. Harder: a colleague joins, then leaves. Store a second key as
    `service sops-age-colleague` (step 1), add its public key to
-   `~/repos/personal/kube_local/.sops.yaml`, re-key, and prove it decrypts on
+   `.sops.yaml`, re-key, and prove it decrypts on
    its own with
    `SOPS_AGE_KEY_CMD='secret-tool lookup service sops-age-colleague'`. Then
    remove it and re-key again. Why isn't that enough? Finish with
@@ -315,8 +321,8 @@ kubectl --context k3d-dev -n default get secret demo
 
 ## Where it gets hard
 
-- `flux-system` applies everything under `~/repos/personal/kube_local/clusters/dev/` with no decryption,
-  so an encrypted file there fails to apply. Secrets live under `~/repos/personal/kube_local/secrets/`.
+- `flux-system` applies everything under `clusters/dev/` with no decryption,
+  so an encrypted file there fails to apply. Secrets live under `secrets/`.
 - After a rebuild the cluster has no key, and the files are encrypted to the
   old one. Until step 2 and exercise 2's re-key are done, `secrets` fails
   with a decryption error:
@@ -324,14 +330,14 @@ kubectl --context k3d-dev -n default get secret demo
   shows it. In sofka or k9s, `ctrl-z` on `:kustomizations all`; sofka's `X`
   gives the message ([lesson 0](00-tools.md)).
 - After a rebuild, `bootstrap.sh` gives BIND the TSIG key from
-  `~/repos/personal/kube_local/secrets/dev/external-dns-tsig.yaml`, so BIND
+  `secrets/dev/external-dns-tsig.yaml`, so BIND
   and ExternalDNS agree. If sops can't decrypt it (keyring locked, key lost),
   it says so and makes a new key; then redo step 4's TSIG block and push.
 - `sops --encrypt` on a file that's already encrypted fails; `sops` (edit) is
   for changing one.
 - An empty file under `secrets/` means an encrypt failed, usually because
   `.sops.yaml` still has the `age1...` placeholders. Before `git add`,
-  `grep -L '^sops:' ~/repos/personal/kube_local/secrets/dev/*.yaml` lists any
+  `grep -L '^sops:' secrets/dev/*.yaml` lists any
   file that isn't encrypted.
 - With `SOPS_AGE_KEY_CMD` unset, or the keyring locked (over SSH, say), sops
   falls back to `~/.config/sops/age/keys.txt`, finds nothing, and reports that

@@ -3,6 +3,12 @@
 > You end up with: upstream images mirrored into the local registry, podinfo
 > pulling from it, and a clear picture of tags versus digests.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 A container registry stores images under names and serves them over the OCI
@@ -99,13 +105,13 @@ location is local; on EKS the same keys would name your ECR repo.
 
 | Kind | Name | File |
 | --- | --- | --- |
-| ConfigMap, changed | `podinfo/podinfo-values-dev` | `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml` |
+| ConfigMap, changed | `podinfo/podinfo-values-dev` | `apps/dev/podinfo/values.yaml` |
 
-**Replace `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml`**
+**Replace `apps/dev/podinfo/values.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -121,7 +127,7 @@ data:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -141,9 +147,9 @@ data:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
-git -C ~/repos/personal/kube_local commit -m "podinfo from the local mirror"
-git -C ~/repos/personal/kube_local push
+git add apps/dev/podinfo/values.yaml
+git commit -m "podinfo from the local mirror"
+git push
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev -n podinfo get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.containerStatuses[0].imageID}{"\n"}{end}'
 ```
@@ -157,7 +163,7 @@ sofka / k9s: `:pods podinfo`, `d`, the `Image ID` line. sofka extra
 
 ## Iterate
 
-Everything here changes `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml` and ends where
+Everything here changes `apps/dev/podinfo/values.yaml` and ends where
 it started: the mirror, tag `6.7.0`. New or changed lines sit between
 `# ── new ──` and `# ── end new ──`.
 
@@ -167,7 +173,7 @@ Each row is one commit, then its revert. What happens is the point; try any you 
 
 | Change | What happens |
 | --- | --- |
-| `image.repository: localhost:5050/podinfo` in `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml` | The new pod is stuck in `ErrImagePull`: inside the cluster, `localhost` is the node. The old pods keep serving, because the rollout never got a new pod ready. |
+| `image.repository: localhost:5050/podinfo` in `apps/dev/podinfo/values.yaml` | The new pod is stuck in `ErrImagePull`: inside the cluster, `localhost` is the node. The old pods keep serving, because the rollout never got a new pod ready. |
 | `image.tag: 6.7.0@sha256:<digest>`, the digest from `skopeo inspect --tls-verify=false --format '{{.Digest}}' docker://localhost:5050/podinfo:6.7.0` | Works, and can't change under you whatever happens to the tag. The chart builds `repository:tag`, so the digest goes after the tag. |
 | `skopeo copy` without `--all`, to `localhost:5050/podinfo:6.7.0-single`, then compare digests with upstream | They differ: only your architecture was copied, not the manifest list. |
 
@@ -175,11 +181,11 @@ Each row is one commit, then its revert. What happens is the point; try any you 
 
 Pull on every pod start, so the next restart sees whatever the tag points at:
 
-**Replace `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml`**
+**Replace `apps/dev/podinfo/values.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -198,7 +204,7 @@ data:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -219,9 +225,9 @@ data:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
-git -C ~/repos/personal/kube_local commit -m "podinfo: tag, always pull"
-git -C ~/repos/personal/kube_local push
+git add apps/dev/podinfo/values.yaml
+git commit -m "podinfo: tag, always pull"
+git push
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev -n podinfo get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.containerStatuses[0].imageID}{"\n"}{end}'
 ```
@@ -260,11 +266,11 @@ kubectl --context k3d-dev -n podinfo rollout status deploy podinfo
 `IfNotPresent`, the nodes would keep running the `6.7.1` they cached under
 that tag. Then drop `pullPolicy`:
 
-**Replace `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml`**
+**Replace `apps/dev/podinfo/values.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -284,7 +290,7 @@ data:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -302,9 +308,9 @@ data:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
-git -C ~/repos/personal/kube_local commit -m "podinfo: default pull policy"
-git -C ~/repos/personal/kube_local push
+git add apps/dev/podinfo/values.yaml
+git commit -m "podinfo: default pull policy"
+git push
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev -n podinfo get pods
 ```

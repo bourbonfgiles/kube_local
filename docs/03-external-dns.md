@@ -3,6 +3,12 @@
 > You end up with: every route's hostname resolving from your machine within
 > a minute, with no DNS edits by hand.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 ExternalDNS is a controller that turns Kubernetes objects into DNS records.
@@ -51,7 +57,7 @@ the cluster's own `clusters/<name>/infrastructure.yaml` ([lesson
 
 The EKS file, for comparison:
 
-**Example only: `~/repos/personal/kube_local/infrastructure/eks/external-dns/values.yaml`**
+**Example only: `infrastructure/eks/external-dns/values.yaml`**
 ```yaml
 apiVersion: v1
 kind: ConfigMap
@@ -117,12 +123,12 @@ key.
 
 | Kind | Name | File |
 | --- | --- | --- |
-| Namespace | `external-dns` | `~/repos/personal/kube_local/infrastructure/base/external-dns/namespace.yaml` |
+| Namespace | `external-dns` | `infrastructure/base/external-dns/namespace.yaml` |
 | Secret | `externaldns-tsig` | By hand; lesson 5 puts it in Git encrypted |
-| HelmRepository | `external-dns` | `~/repos/personal/kube_local/infrastructure/base/external-dns/source.yaml` |
-| HelmRelease | `external-dns` | `~/repos/personal/kube_local/infrastructure/base/external-dns/release.yaml` |
-| ConfigMap | `external-dns-values-base` | `~/repos/personal/kube_local/infrastructure/base/external-dns/values.yaml` |
-| ConfigMap | `external-dns-values-dev` | `~/repos/personal/kube_local/infrastructure/dev/external-dns/values.yaml` |
+| HelmRepository | `external-dns` | `infrastructure/base/external-dns/source.yaml` |
+| HelmRelease | `external-dns` | `infrastructure/base/external-dns/release.yaml` |
+| ConfigMap | `external-dns-values-base` | `infrastructure/base/external-dns/values.yaml` |
+| ConfigMap | `external-dns-values-dev` | `infrastructure/dev/external-dns/values.yaml` |
 
 ### 1. The namespace
 
@@ -130,12 +136,12 @@ The Secret in step 2 needs a namespace to go in, and the namespace comes
 from Git like everything else.
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/infrastructure/base/external-dns ~/repos/personal/kube_local/infrastructure/dev/external-dns
+mkdir -p infrastructure/base/external-dns infrastructure/dev/external-dns
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/external-dns/namespace.yaml`**
+**Write `infrastructure/base/external-dns/namespace.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/external-dns/namespace.yaml
+# infrastructure/base/external-dns/namespace.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -143,9 +149,9 @@ metadata:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/base/external-dns/namespace.yaml
-git -C ~/repos/personal/kube_local commit -m "ExternalDNS namespace"
-git -C ~/repos/personal/kube_local push
+git add infrastructure/base/external-dns/namespace.yaml
+git commit -m "ExternalDNS namespace"
+git push
 flux --context k3d-dev reconcile kustomization infra-base --with-source
 kubectl --context k3d-dev get namespace external-dns
 ```
@@ -176,9 +182,9 @@ This chart comes from a classic Helm repository, so the release uses
 `chart.spec` with a `HelmRepository`, where podinfo used `chartRef` with an
 `OCIRepository`.
 
-**Write `~/repos/personal/kube_local/infrastructure/base/external-dns/source.yaml`**
+**Write `infrastructure/base/external-dns/source.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/external-dns/source.yaml
+# infrastructure/base/external-dns/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
@@ -195,9 +201,9 @@ later keys win. `${CLUSTER_NAME}` is `dev` here, so it reads
 `external-dns-values-dev`; on EKS the same line reads
 `external-dns-values-eks`.
 
-**Write `~/repos/personal/kube_local/infrastructure/base/external-dns/release.yaml`**
+**Write `infrastructure/base/external-dns/release.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/external-dns/release.yaml
+# infrastructure/base/external-dns/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -222,9 +228,9 @@ spec:
 The base values: which objects to read, whether to delete, and how to mark
 ownership. None of it depends on the provider.
 
-**Write `~/repos/personal/kube_local/infrastructure/base/external-dns/values.yaml`**
+**Write `infrastructure/base/external-dns/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/external-dns/values.yaml
+# infrastructure/base/external-dns/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -242,9 +248,9 @@ data:
 The dev values: BIND as the provider, how to reach it, and the key from
 step 2, passed in as an environment variable.
 
-**Write `~/repos/personal/kube_local/infrastructure/dev/external-dns/values.yaml`**
+**Write `infrastructure/dev/external-dns/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev/external-dns/values.yaml
+# infrastructure/dev/external-dns/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -279,9 +285,9 @@ namespace and release exist before the dev ConfigMap lands.
 ### 4. Push and check
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/
-git -C ~/repos/personal/kube_local commit -m "ExternalDNS with Flux"
-git -C ~/repos/personal/kube_local push
+git add infrastructure/
+git commit -m "ExternalDNS with Flux"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmreleases -n external-dns -w
 ```
@@ -318,9 +324,9 @@ Each row is one commit, then its revert. What happens is the point; try any you 
 
 | Change | File | What happens |
 | --- | --- | --- |
-| Add `"hello.${CLUSTER_DOMAIN}"` to `hostnames` | `~/repos/personal/kube_local/apps/base/podinfo/route.yaml` | An A record and a TXT ownership record within ExternalDNS's 1m interval. Take it off again and both go. |
-| `policy: upsert-only` | `~/repos/personal/kube_local/infrastructure/base/external-dns/values.yaml` | Creates and updates, never deletes: a hostname taken off a route keeps its record. `sync` deletes it. Push the policy before the route change, or the delete happens first. |
-| Drop `--rfc2136-axfr` | `~/repos/personal/kube_local/infrastructure/dev/external-dns/values.yaml` | ExternalDNS can't list the zone, so it can't work out what to delete; its logs say so. |
+| Add `"hello.${CLUSTER_DOMAIN}"` to `hostnames` | `apps/base/podinfo/route.yaml` | An A record and a TXT ownership record within ExternalDNS's 1m interval. Take it off again and both go. |
+| `policy: upsert-only` | `infrastructure/base/external-dns/values.yaml` | Creates and updates, never deletes: a hostname taken off a route keeps its record. `sync` deletes it. Push the policy before the route change, or the delete happens first. |
+| Drop `--rfc2136-axfr` | `infrastructure/dev/external-dns/values.yaml` | ExternalDNS can't list the zone, so it can't work out what to delete; its logs say so. |
 
 ## Exercises
 

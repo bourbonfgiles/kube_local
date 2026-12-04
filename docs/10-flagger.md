@@ -4,6 +4,12 @@
 > through the Gateway, promoted if healthy and rolled back if not. With lesson
 > 8, a mirrored tag becomes a canary release with no hands involved.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 Flagger is a controller from the Flux project. You point a `Canary` at a
@@ -79,35 +85,35 @@ For the real podinfo, so lesson 9's commits become canaries.
 
 | Kind | Name | File |
 | --- | --- | --- |
-| Namespace | `flagger-system` | `~/repos/personal/kube_local/infrastructure/base/flagger/namespace.yaml` |
-| HelmRepository | `flagger` | `~/repos/personal/kube_local/infrastructure/base/flagger/source.yaml` |
-| HelmRelease | `flagger` | `~/repos/personal/kube_local/infrastructure/base/flagger/release.yaml` |
-| ConfigMap | `flagger-values-base` | `~/repos/personal/kube_local/infrastructure/base/flagger/values.yaml` |
-| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: `flagger-system` |
-| HelmRelease | `podinfo/loadtester` | `~/repos/personal/kube_local/apps/base/podinfo/loadtester.yaml` |
-| Canary | `podinfo/podinfo` | `~/repos/personal/kube_local/apps/base/podinfo/canary.yaml` |
-| HTTPRoute, deleted | `podinfo/podinfo` | `~/repos/personal/kube_local/apps/base/podinfo/route.yaml`: Flagger owns the route now |
-| ConfigMap, changed | `podinfo-values-base` | `~/repos/personal/kube_local/apps/base/podinfo/values.yaml`: `service.enabled: false` |
-| HelmRelease, changed | `podinfo` | `~/repos/personal/kube_local/apps/base/podinfo/release.yaml`: drift detection ignores replicas |
+| Namespace | `flagger-system` | `infrastructure/base/flagger/namespace.yaml` |
+| HelmRepository | `flagger` | `infrastructure/base/flagger/source.yaml` |
+| HelmRelease | `flagger` | `infrastructure/base/flagger/release.yaml` |
+| ConfigMap | `flagger-values-base` | `infrastructure/base/flagger/values.yaml` |
+| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: `flagger-system` |
+| HelmRelease | `podinfo/loadtester` | `apps/base/podinfo/loadtester.yaml` |
+| Canary | `podinfo/podinfo` | `apps/base/podinfo/canary.yaml` |
+| HTTPRoute, deleted | `podinfo/podinfo` | `apps/base/podinfo/route.yaml`: Flagger owns the route now |
+| ConfigMap, changed | `podinfo-values-base` | `apps/base/podinfo/values.yaml`: `service.enabled: false` |
+| HelmRelease, changed | `podinfo` | `apps/base/podinfo/release.yaml`: drift detection ignores replicas |
 
 ### 1. Flagger
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/infrastructure/base/flagger
+mkdir -p infrastructure/base/flagger
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/flagger/namespace.yaml`**
+**Write `infrastructure/base/flagger/namespace.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/flagger/namespace.yaml
+# infrastructure/base/flagger/namespace.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
   name: flagger-system
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/flagger/source.yaml`**
+**Write `infrastructure/base/flagger/source.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/flagger/source.yaml
+# infrastructure/base/flagger/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
@@ -118,9 +124,9 @@ spec:
   url: https://flagger.app
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/flagger/release.yaml`**
+**Write `infrastructure/base/flagger/release.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/flagger/release.yaml
+# infrastructure/base/flagger/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -140,9 +146,9 @@ spec:
       name: flagger-values-base
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/flagger/values.yaml`**
+**Write `infrastructure/base/flagger/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/flagger/values.yaml
+# infrastructure/base/flagger/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -160,11 +166,11 @@ data:
 
 Its namespace goes in the Alert:
 
-**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+**Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -210,7 +216,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -262,10 +268,10 @@ Push it first and wait for `Ready`: the Canary and MetricTemplate kinds come
 from its chart.
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/
-git -C ~/repos/personal/kube_local commit -m "Flagger with Flux"
-git -C ~/repos/personal/kube_local push
+git pull
+git add infrastructure/
+git commit -m "Flagger with Flux"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmreleases -n flagger-system -w
 ```
@@ -274,9 +280,9 @@ kubectl --context k3d-dev get helmreleases -n flagger-system -w
 
 The loadtester's `sourceRef` names the HelmRepository in Flagger's namespace:
 
-**Write `~/repos/personal/kube_local/apps/base/podinfo/loadtester.yaml`**
+**Write `apps/base/podinfo/loadtester.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/loadtester.yaml
+# apps/base/podinfo/loadtester.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -301,9 +307,9 @@ for traffic Cilium's Envoy handles, and the weighted split only happens there.
 It goes over HTTPS, since plain HTTP only gets the redirect; `hey` sends the
 `-host` name as SNI and skips certificate checks.
 
-**Write `~/repos/personal/kube_local/apps/base/podinfo/canary.yaml`**
+**Write `apps/base/podinfo/canary.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/canary.yaml
+# apps/base/podinfo/canary.yaml
 apiVersion: flagger.app/v1beta1
 kind: Canary
 metadata:
@@ -335,11 +341,11 @@ spec:
 
 Flagger creates the Services, so podinfo's own is off:
 
-**Replace `~/repos/personal/kube_local/apps/base/podinfo/values.yaml`**
+**Replace `apps/base/podinfo/values.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/values.yaml
+# apps/base/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -354,7 +360,7 @@ data:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/values.yaml
+# apps/base/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -373,11 +379,11 @@ data:
 
 Drift detection would fight Flagger over replicas, so it ignores them:
 
-**Replace `~/repos/personal/kube_local/apps/base/podinfo/release.yaml`**
+**Replace `apps/base/podinfo/release.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/release.yaml
+# apps/base/podinfo/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -402,7 +408,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/release.yaml
+# apps/base/podinfo/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -434,16 +440,16 @@ spec:
 Flagger owns the route now:
 
 ```sh
-git -C ~/repos/personal/kube_local rm ~/repos/personal/kube_local/apps/base/podinfo/route.yaml
+git rm apps/base/podinfo/route.yaml
 ```
 
 ### 3. Push and check
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/
-git -C ~/repos/personal/kube_local commit -m "Canary releases for podinfo"
-git -C ~/repos/personal/kube_local push
+git pull
+git add apps/
+git commit -m "Canary releases for podinfo"
+git push
 flux --context k3d-dev reconcile kustomization apps-base --with-source
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev get canaries -n podinfo -w
@@ -474,11 +480,11 @@ New or changed lines sit between `# ── new ──` and `# ── end new ─
 
 ### 1. A release
 
-**Replace `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml`**
+**Replace `apps/dev/podinfo/values.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -496,7 +502,7 @@ data:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -515,10 +521,10 @@ data:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
-git -C ~/repos/personal/kube_local commit -m "podinfo: release one"
-git -C ~/repos/personal/kube_local push
+git pull
+git add apps/dev/podinfo/values.yaml
+git commit -m "podinfo: release one"
+git push
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev get canaries -n podinfo -w
 ```
@@ -535,11 +541,11 @@ steps, 25 and 50, then promotion. Put 10 back before the faulty release.
 
 ### 2. A faulty release, with nothing watching
 
-**Replace `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml`**
+**Replace `apps/dev/podinfo/values.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -557,7 +563,7 @@ data:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -578,10 +584,10 @@ data:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
-git -C ~/repos/personal/kube_local commit -m "podinfo: faulty release"
-git -C ~/repos/personal/kube_local push
+git pull
+git add apps/dev/podinfo/values.yaml
+git commit -m "podinfo: faulty release"
+git push
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev get canaries -n podinfo -w
 ```
@@ -590,9 +596,9 @@ No metrics yet, so nothing notices: it promotes, and the loop prints nothing
 but errors. Revert the commit, the way you would in real life:
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local revert --no-edit HEAD
-git -C ~/repos/personal/kube_local push
+git pull
+git revert --no-edit HEAD
+git push
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev get canaries -n podinfo -w
 ```
@@ -607,9 +613,9 @@ A MetricTemplate using Hubble's HTTP metrics. `destination_workload` and
 Deployment `podinfo`, primary as `podinfo-primary`. Run the query in
 Prometheus first.
 
-**Write `~/repos/personal/kube_local/apps/base/podinfo/metric-template.yaml`**
+**Write `apps/base/podinfo/metric-template.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/metric-template.yaml
+# apps/base/podinfo/metric-template.yaml
 apiVersion: flagger.app/v1beta1
 kind: MetricTemplate
 metadata:
@@ -625,11 +631,11 @@ spec:
     sum(rate(hubble_http_requests_total{destination_namespace="podinfo",destination_workload="podinfo"}[1m]))
 ```
 
-**Replace `~/repos/personal/kube_local/apps/base/podinfo/canary.yaml`**
+**Replace `apps/base/podinfo/canary.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/canary.yaml
+# apps/base/podinfo/canary.yaml
 apiVersion: flagger.app/v1beta1
 kind: Canary
 metadata:
@@ -661,7 +667,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/base/podinfo/canary.yaml
+# apps/base/podinfo/canary.yaml
 apiVersion: flagger.app/v1beta1
 kind: Canary
 metadata:
@@ -701,21 +707,21 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/
-git -C ~/repos/personal/kube_local commit -m "podinfo: error-rate check"
-git -C ~/repos/personal/kube_local push
+git pull
+git add apps/
+git commit -m "podinfo: error-rate check"
+git push
 flux --context k3d-dev reconcile kustomization apps-base --with-source
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 ```
 
 Now the same faulty release:
 
-**Replace `~/repos/personal/kube_local/apps/dev/podinfo/values.yaml`**
+**Replace `apps/dev/podinfo/values.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -735,7 +741,7 @@ data:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -756,10 +762,10 @@ data:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
-git -C ~/repos/personal/kube_local commit -m "podinfo: faulty release again"
-git -C ~/repos/personal/kube_local push
+git pull
+git add apps/dev/podinfo/values.yaml
+git commit -m "podinfo: faulty release again"
+git push
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev get canaries -n podinfo -w
 ```
@@ -771,9 +777,9 @@ failed, then revert:
 ```sh
 kubectl --context k3d-dev -n podinfo events --for canary/podinfo
 kubectl --context k3d-dev -n flagger-system logs deploy/flagger --tail 50
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local revert --no-edit HEAD
-git -C ~/repos/personal/kube_local push
+git pull
+git revert --no-edit HEAD
+git push
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 ```
 
@@ -801,11 +807,11 @@ it. Flagger stays, and so do the app layers, for the next apps. Git can't hold
 an empty folder, so each keeps a `.gitkeep`. podinfo's lines leave the Alert in
 the same commit:
 
-**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+**Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -853,7 +859,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -896,12 +902,12 @@ spec:
 
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local rm -r ~/repos/personal/kube_local/apps/base/podinfo ~/repos/personal/kube_local/apps/dev/podinfo
-touch ~/repos/personal/kube_local/apps/base/.gitkeep ~/repos/personal/kube_local/apps/dev/.gitkeep
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/ ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
-git -C ~/repos/personal/kube_local commit -m "Retire podinfo"
-git -C ~/repos/personal/kube_local push
+git pull
+git rm -r apps/base/podinfo apps/dev/podinfo
+touch apps/base/.gitkeep apps/dev/.gitkeep
+git add apps/ infrastructure/dev-config/flux/notifications.yaml
+git commit -m "Retire podinfo"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 flux --context k3d-dev reconcile kustomization apps-dev
 flux --context k3d-dev reconcile kustomization apps-base

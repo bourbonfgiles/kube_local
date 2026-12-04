@@ -3,6 +3,12 @@
 > You end up with: Karpenter creating and removing nodes as pods come and go,
 > making the same decisions it would on EKS, on fake nodes that cost nothing.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 Karpenter is a node autoscaler. When pods can't be scheduled, it works out
@@ -96,12 +102,12 @@ instead.
 
 | Kind | Name | File |
 | --- | --- | --- |
-| GitRepository | `kube-system/karpenter` | `~/repos/personal/kube_local/infrastructure/dev/karpenter/source.yaml` |
-| HelmRelease | `kube-system/karpenter` | `~/repos/personal/kube_local/infrastructure/dev/karpenter/release.yaml` |
-| ConfigMap | `kube-system/karpenter-values-dev` | `~/repos/personal/kube_local/infrastructure/dev/karpenter/values.yaml` |
-| Alert, changed | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`: `GitRepository` in `kube-system` |
-| KWOKNodeClass, NodePool | `default` | `~/repos/personal/kube_local/infrastructure/dev-config/karpenter/nodepool.yaml` |
-| Deployment | `default/inflate` | `~/repos/personal/kube_local/apps/dev/inflate/inflate.yaml`: test load, removed at the end |
+| GitRepository | `kube-system/karpenter` | `infrastructure/dev/karpenter/source.yaml` |
+| HelmRelease | `kube-system/karpenter` | `infrastructure/dev/karpenter/release.yaml` |
+| ConfigMap | `kube-system/karpenter-values-dev` | `infrastructure/dev/karpenter/values.yaml` |
+| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: `GitRepository` in `kube-system` |
+| KWOKNodeClass, NodePool | `default` | `infrastructure/dev-config/karpenter/nodepool.yaml` |
+| Deployment | `default/inflate` | `apps/dev/inflate/inflate.yaml`: test load, removed at the end |
 | KWOK controller, image | | Commands: steps 2 and 3, again after a rebuild |
 
 Steps 1 to 3 work on a clone of Karpenter in `~/repos/personal/karpenter`. Its
@@ -142,7 +148,7 @@ KO_DOCKER_REPO=localhost:5050/karpenter ko build -B --tags "$KARPENTER_VERSION" 
 DIGEST=$(skopeo inspect --tls-verify=false \
   docker://localhost:5050/karpenter/kwok:"$KARPENTER_VERSION" | jq -r .Digest)
 echo "$DIGEST"
-cd ~/repos/personal
+cd ~/repos/personal/kube_local
 ```
 
 The image is tagged with the Karpenter version, and `DIGEST` pins it.
@@ -160,13 +166,13 @@ loses them) and write the source and values from them:
 KARPENTER_VERSION=$(git -C ~/repos/personal/karpenter describe --tags --exact-match)
 DIGEST=$(skopeo inspect --tls-verify=false \
   docker://localhost:5050/karpenter/kwok:"$KARPENTER_VERSION" | jq -r .Digest)
-mkdir -p ~/repos/personal/kube_local/infrastructure/dev/karpenter
+mkdir -p infrastructure/dev/karpenter
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/dev/karpenter/source.yaml`**
+**Write `infrastructure/dev/karpenter/source.yaml`**
 ```sh
-cat > ~/repos/personal/kube_local/infrastructure/dev/karpenter/source.yaml <<EOF
-# ~/repos/personal/kube_local/infrastructure/dev/karpenter/source.yaml
+cat > infrastructure/dev/karpenter/source.yaml <<EOF
+# infrastructure/dev/karpenter/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:
@@ -180,10 +186,10 @@ spec:
 EOF
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/dev/karpenter/values.yaml`**
+**Write `infrastructure/dev/karpenter/values.yaml`**
 ```sh
-cat > ~/repos/personal/kube_local/infrastructure/dev/karpenter/values.yaml <<EOF
-# ~/repos/personal/kube_local/infrastructure/dev/karpenter/values.yaml
+cat > infrastructure/dev/karpenter/values.yaml <<EOF
+# infrastructure/dev/karpenter/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -212,14 +218,14 @@ EOF
 ```
 
 ```sh
-cat ~/repos/personal/kube_local/infrastructure/dev/karpenter/source.yaml ~/repos/personal/kube_local/infrastructure/dev/karpenter/values.yaml
+cat infrastructure/dev/karpenter/source.yaml infrastructure/dev/karpenter/values.yaml
 ```
 
 The release has nothing build-specific:
 
-**Write `~/repos/personal/kube_local/infrastructure/dev/karpenter/release.yaml`**
+**Write `infrastructure/dev/karpenter/release.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev/karpenter/release.yaml
+# infrastructure/dev/karpenter/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -245,12 +251,12 @@ The NodePool needs Karpenter's CRDs, so it goes in `infra-dev-config`
 them:
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/infrastructure/dev-config/karpenter
+mkdir -p infrastructure/dev-config/karpenter
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/dev-config/karpenter/nodepool.yaml`**
+**Write `infrastructure/dev-config/karpenter/nodepool.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/karpenter/nodepool.yaml
+# infrastructure/dev-config/karpenter/nodepool.yaml
 apiVersion: karpenter.kwok.sh/v1alpha1
 kind: KWOKNodeClass
 metadata:
@@ -283,11 +289,11 @@ spec:
 `kube-system` is in the Alert already, but only for Helm kinds. The
 GitRepository needs its own line:
 
-**Replace `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+**Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -334,7 +340,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -385,10 +391,10 @@ spec:
 ### 7. Push and check
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/
-git -C ~/repos/personal/kube_local commit -m "Karpenter with Flux"
-git -C ~/repos/personal/kube_local push
+git pull
+git add infrastructure/
+git commit -m "Karpenter with Flux"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmreleases -n kube-system karpenter -w
 kubectl --context k3d-dev get nodepools
@@ -400,12 +406,12 @@ A test load in Git, removed at the end. Its replica count is what makes
 Karpenter act:
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/apps/dev/inflate
+mkdir -p apps/dev/inflate
 ```
 
-**Write `~/repos/personal/kube_local/apps/dev/inflate/inflate.yaml`**
+**Write `apps/dev/inflate/inflate.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/apps/dev/inflate/inflate.yaml
+# apps/dev/inflate/inflate.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -436,10 +442,10 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/apps/dev/inflate/inflate.yaml
-git -C ~/repos/personal/kube_local commit -m "Karpenter test load: 20"
-git -C ~/repos/personal/kube_local push
+git pull
+git add apps/dev/inflate/inflate.yaml
+git commit -m "Karpenter test load: 20"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 flux --context k3d-dev reconcile kustomization infra-dev-config
 flux --context k3d-dev reconcile kustomization apps-dev
@@ -479,8 +485,8 @@ New or changed lines sit between `# ── new ──` and `# ── end new ─
 
 Each row is one commit, then its revert. What happens is the point; try any you like.
 
-Rows change the NodePool in `~/repos/personal/kube_local/infrastructure/dev-config/karpenter/nodepool.yaml`
-and the `inflate` replicas in `~/repos/personal/kube_local/apps/dev/inflate/inflate.yaml`.
+Rows change the NodePool in `infrastructure/dev-config/karpenter/nodepool.yaml`
+and the `inflate` replicas in `apps/dev/inflate/inflate.yaml`.
 
 | Change | What happens |
 | --- | --- |
@@ -493,11 +499,11 @@ and the `inflate` replicas in `~/repos/personal/kube_local/apps/dev/inflate/infl
 
 The NodePool goes back to step 5's, and `inflate` leaves Git:
 
-**Replace `~/repos/personal/kube_local/infrastructure/dev-config/karpenter/nodepool.yaml`**
+**Replace `infrastructure/dev-config/karpenter/nodepool.yaml`**
 
 Before:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/karpenter/nodepool.yaml
+# infrastructure/dev-config/karpenter/nodepool.yaml
 apiVersion: karpenter.kwok.sh/v1alpha1
 kind: KWOKNodeClass
 metadata:
@@ -527,7 +533,7 @@ spec:
 
 After:
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/karpenter/nodepool.yaml
+# infrastructure/dev-config/karpenter/nodepool.yaml
 apiVersion: karpenter.kwok.sh/v1alpha1
 kind: KWOKNodeClass
 metadata:
@@ -556,11 +562,11 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local pull
-git -C ~/repos/personal/kube_local rm -r ~/repos/personal/kube_local/apps/dev/inflate
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/dev-config/karpenter/nodepool.yaml
-git -C ~/repos/personal/kube_local commit -m "Karpenter: drop the test load"
-git -C ~/repos/personal/kube_local push
+git pull
+git rm -r apps/dev/inflate
+git add infrastructure/dev-config/karpenter/nodepool.yaml
+git commit -m "Karpenter: drop the test load"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 flux --context k3d-dev reconcile kustomization apps-dev
 kubectl --context k3d-dev get nodeclaims,nodes -w

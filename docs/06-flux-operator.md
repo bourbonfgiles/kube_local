@@ -5,6 +5,12 @@
 > `https://flux.kube.internal`, and every Flux failure posted to a Discord
 > channel.
 
+Run everything from the repo root; every path is relative to it:
+
+```sh
+cd ~/repos/personal/kube_local
+```
+
 ## What it is
 
 Lesson 2 installed Flux with `flux bootstrap`: the CLI wrote
@@ -132,16 +138,16 @@ lists every key.
 
 | Kind | Name | File |
 | --- | --- | --- |
-| OCIRepository | `flux-system/flux-operator` | `~/repos/personal/kube_local/infrastructure/base/flux-operator/source.yaml` |
-| HelmRelease | `flux-system/flux-operator` | `~/repos/personal/kube_local/infrastructure/base/flux-operator/release.yaml` |
-| ConfigMap | `flux-operator-values-base` | `~/repos/personal/kube_local/infrastructure/base/flux-operator/values.yaml` |
-| ConfigMap | `flux-operator-values-dev` | `~/repos/personal/kube_local/infrastructure/dev/flux-operator/values.yaml` |
-| HTTPRoute | `flux-system/flux` | `~/repos/personal/kube_local/infrastructure/base/flux-operator/route.yaml` |
-| CiliumNetworkPolicy | `flux-system/flux-web-from-gateway` | `~/repos/personal/kube_local/infrastructure/base/flux-operator/gateway-policy.yaml` |
-| FluxInstance | `flux-system/flux` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/instance.yaml` |
-| Removed | The bootstrap files | `~/repos/personal/kube_local/clusters/dev/flux-system/` |
-| Secret, encrypted | `flux-system/discord-webhook` | `~/repos/personal/kube_local/secrets/dev/flux-discord-webhook.yaml` |
-| Provider, Alert | `flux-system/discord` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml` |
+| OCIRepository | `flux-system/flux-operator` | `infrastructure/base/flux-operator/source.yaml` |
+| HelmRelease | `flux-system/flux-operator` | `infrastructure/base/flux-operator/release.yaml` |
+| ConfigMap | `flux-operator-values-base` | `infrastructure/base/flux-operator/values.yaml` |
+| ConfigMap | `flux-operator-values-dev` | `infrastructure/dev/flux-operator/values.yaml` |
+| HTTPRoute | `flux-system/flux` | `infrastructure/base/flux-operator/route.yaml` |
+| CiliumNetworkPolicy | `flux-system/flux-web-from-gateway` | `infrastructure/base/flux-operator/gateway-policy.yaml` |
+| FluxInstance | `flux-system/flux` | `infrastructure/dev-config/flux/instance.yaml` |
+| Removed | The bootstrap files | `clusters/dev/flux-system/` |
+| Secret, encrypted | `flux-system/discord-webhook` | `secrets/dev/flux-discord-webhook.yaml` |
+| Provider, Alert | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml` |
 
 Four commits, in this order: the operator and the UI, then the
 `FluxInstance`, then the bootstrap files' removal, then the Discord alerts.
@@ -153,12 +159,12 @@ The chart is published as OCI, so the release uses `chartRef` with an
 `OCIRepository`, as podinfo does.
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/infrastructure/base/flux-operator ~/repos/personal/kube_local/infrastructure/dev/flux-operator
+mkdir -p infrastructure/base/flux-operator infrastructure/dev/flux-operator
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/flux-operator/source.yaml`**
+**Write `infrastructure/base/flux-operator/source.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/flux-operator/source.yaml
+# infrastructure/base/flux-operator/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
@@ -174,9 +180,9 @@ spec:
     operation: copy
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/base/flux-operator/release.yaml`**
+**Write `infrastructure/base/flux-operator/release.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/flux-operator/release.yaml
+# infrastructure/base/flux-operator/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -197,9 +203,9 @@ spec:
 What every cluster gets: the CRDs, the Web UI on port 9080, and its two
 ClusterRoles.
 
-**Write `~/repos/personal/kube_local/infrastructure/base/flux-operator/values.yaml`**
+**Write `infrastructure/base/flux-operator/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/flux-operator/values.yaml
+# infrastructure/base/flux-operator/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -219,9 +225,9 @@ data:
 What's this cluster's: the UI's access. Empty means the default, read-only
 with Secrets hidden. On EKS this file holds the OIDC settings.
 
-**Write `~/repos/personal/kube_local/infrastructure/dev/flux-operator/values.yaml`**
+**Write `infrastructure/dev/flux-operator/values.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev/flux-operator/values.yaml
+# infrastructure/dev/flux-operator/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -239,9 +245,9 @@ data:
 The route, in base like Grafana's will be: every cluster has the UI, and the
 domain is a variable. The Service is named after the release.
 
-**Write `~/repos/personal/kube_local/infrastructure/base/flux-operator/route.yaml`**
+**Write `infrastructure/base/flux-operator/route.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/flux-operator/route.yaml
+# infrastructure/base/flux-operator/route.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -266,9 +272,9 @@ Gateway isn't a pod: its traffic to a backend carries Cilium's reserved
 `ingress` identity, which a plain NetworkPolicy can't name. So this cluster
 adds a Cilium policy for it, beside the route it serves:
 
-**Write `~/repos/personal/kube_local/infrastructure/base/flux-operator/gateway-policy.yaml`**
+**Write `infrastructure/base/flux-operator/gateway-policy.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/base/flux-operator/gateway-policy.yaml
+# infrastructure/base/flux-operator/gateway-policy.yaml
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -287,9 +293,9 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/
-git -C ~/repos/personal/kube_local commit -m "Flux Operator and the Web UI"
-git -C ~/repos/personal/kube_local push
+git add infrastructure/
+git commit -m "Flux Operator and the Web UI"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmreleases -n flux-system -w
 ```
@@ -322,12 +328,12 @@ the version Flux runs now. Its kind comes from the chart, so it goes in
 rather than base because the sync path is this cluster's.
 
 ```sh
-mkdir -p ~/repos/personal/kube_local/infrastructure/dev-config/flux
+mkdir -p infrastructure/dev-config/flux
 ```
 
-**Write `~/repos/personal/kube_local/infrastructure/dev-config/flux/instance.yaml`**
+**Write `infrastructure/dev-config/flux/instance.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/instance.yaml
+# infrastructure/dev-config/flux/instance.yaml
 apiVersion: fluxcd.controlplane.io/v1
 kind: FluxInstance
 metadata:
@@ -368,9 +374,9 @@ spec:
 | `sync.interval` | The GitRepository's 1m |
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/infrastructure/dev-config/
-git -C ~/repos/personal/kube_local commit -m "Flux managed by Flux Operator"
-git -C ~/repos/personal/kube_local push
+git add infrastructure/dev-config/
+git commit -m "Flux managed by Flux Operator"
+git push
 flux --context k3d-dev reconcile kustomization infra-dev-config --with-source
 kubectl --context k3d-dev -n flux-system get fluxinstance flux -w
 ```
@@ -402,9 +408,9 @@ The operator now writes the `flux-system` GitRepository and Kustomization
 itself, so the files in Git would only fight it.
 
 ```sh
-git -C ~/repos/personal/kube_local rm -r ~/repos/personal/kube_local/clusters/dev/flux-system
-git -C ~/repos/personal/kube_local commit -m "Remove the flux bootstrap files"
-git -C ~/repos/personal/kube_local push
+git rm -r clusters/dev/flux-system
+git commit -m "Remove the flux bootstrap files"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 flux --context k3d-dev check
 kubectl --context k3d-dev get kustomizations,helmreleases -A
@@ -419,10 +425,10 @@ keeps it out of your shell history and off the screen:
 
 ```sh
 read -rs 'url?Discord webhook URL: '; echo
-f=~/repos/personal/kube_local/secrets/dev/flux-discord-webhook.yaml
+f=secrets/dev/flux-discord-webhook.yaml
 kubectl --context k3d-dev -n flux-system create secret generic discord-webhook \
   --from-literal=address="$url" --dry-run=client -o yaml \
-  | sops --config ~/repos/personal/kube_local/.sops.yaml encrypt --filename-override "$f" > "$f"
+  | sops --config .sops.yaml encrypt --filename-override "$f" > "$f"
 unset url
 grep -c '^sops:' "$f"
 ```
@@ -435,9 +441,9 @@ message. `*` selects every object of a kind, but only in one namespace, so
 each namespace with a HelmRelease or a chart source gets its own lines.
 Errors only: `info` would post every successful reconcile too.
 
-**Write `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml`**
+**Write `infrastructure/dev-config/flux/notifications.yaml`**
 ```yaml
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -477,9 +483,9 @@ spec:
 ```
 
 ```sh
-git -C ~/repos/personal/kube_local add ~/repos/personal/kube_local/secrets/ ~/repos/personal/kube_local/infrastructure/dev-config/
-git -C ~/repos/personal/kube_local commit -m "Flux alerts to Discord"
-git -C ~/repos/personal/kube_local push
+git add secrets/ infrastructure/dev-config/
+git commit -m "Flux alerts to Discord"
+git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 flux --context k3d-dev get alert-providers -n flux-system
 flux --context k3d-dev get alerts -n flux-system
@@ -513,17 +519,17 @@ Each row is one commit, then its revert unless it says otherwise. Try any you li
 
 | Change | File | What happens |
 | --- | --- | --- |
-| `distribution.version: "2.10.x"` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/instance.yaml` | A Flux upgrade as a commit: the operator rolls the controllers to 2.10, and `flux --context k3d-dev version` shows it. Keep this one; your CLI is 2.10 |
-| `eventSeverity: info` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml` | Every reconcile that changes something posts too: upgrades, applies, new artifacts. Useful for a deploy log, noisy as an alarm |
-| `suspend: true` on the Alert | `~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml` | Silence while you break things on purpose. Events during it are dropped, not queued |
-| Delete `gateway-policy.yaml` | `~/repos/personal/kube_local/infrastructure/base/flux-operator/gateway-policy.yaml` | The UI hangs, then `503`. `hubble observe --namespace flux-system --verdict DROPPED` shows `ingress` → `flux-operator` dropped. Put it back |
-| Remove `image-automation-controller` from `components` | `~/repos/personal/kube_local/infrastructure/dev-config/flux/instance.yaml` | The operator deletes that Deployment within a reconcile. Put it back before lesson 9 |
-| `web.config` with `authentication.type: Anonymous`, `anonymous.groups: [flux-web-admins]`, plus a ClusterRoleBinding of `flux-web-admins` to `flux-web-admin` | `~/repos/personal/kube_local/infrastructure/dev/flux-operator/values.yaml`, a new file beside it | Reconcile, suspend and resume buttons appear for everyone who reaches the page. Bound to `flux-web-user` instead, it can read Secrets, which the default can't |
+| `distribution.version: "2.10.x"` | `infrastructure/dev-config/flux/instance.yaml` | A Flux upgrade as a commit: the operator rolls the controllers to 2.10, and `flux --context k3d-dev version` shows it. Keep this one; your CLI is 2.10 |
+| `eventSeverity: info` | `infrastructure/dev-config/flux/notifications.yaml` | Every reconcile that changes something posts too: upgrades, applies, new artifacts. Useful for a deploy log, noisy as an alarm |
+| `suspend: true` on the Alert | `infrastructure/dev-config/flux/notifications.yaml` | Silence while you break things on purpose. Events during it are dropped, not queued |
+| Delete `gateway-policy.yaml` | `infrastructure/base/flux-operator/gateway-policy.yaml` | The UI hangs, then `503`. `hubble observe --namespace flux-system --verdict DROPPED` shows `ingress` → `flux-operator` dropped. Put it back |
+| Remove `image-automation-controller` from `components` | `infrastructure/dev-config/flux/instance.yaml` | The operator deletes that Deployment within a reconcile. Put it back before lesson 9 |
+| `web.config` with `authentication.type: Anonymous`, `anonymous.groups: [flux-web-admins]`, plus a ClusterRoleBinding of `flux-web-admins` to `flux-web-admin` | `infrastructure/dev/flux-operator/values.yaml`, a new file beside it | Reconcile, suspend and resume buttons appear for everyone who reaches the page. Bound to `flux-web-user` instead, it can read Secrets, which the default can't |
 
 ## Exercises
 
 1. Break podinfo's chart: set `ref.tag` in
-   `~/repos/personal/kube_local/apps/base/podinfo/source.yaml` to a tag that
+   `apps/base/podinfo/source.yaml` to a tag that
    doesn't exist and push. Discord gets the `OCIRepository` error with
    `cluster: dev`; find the same failure in the UI, then sofka. Revert.
 2. Write down how this cluster now comes back after `kube-delete` /
@@ -569,7 +575,7 @@ Each row is one commit, then its revert unless it says otherwise. Try any you li
     --url=ssh://git@github.com/bourbonfgiles/kube_local
   helm --kube-context k3d-dev install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
     --version 0.62.1 -n flux-system
-  kubectl --context k3d-dev apply -f ~/repos/personal/kube_local/infrastructure/dev-config/flux/instance.yaml
+  kubectl --context k3d-dev apply -f infrastructure/dev-config/flux/instance.yaml
   ```
 
 ## Coming from Argo CD
