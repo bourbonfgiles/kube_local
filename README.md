@@ -47,7 +47,7 @@ Git and applied by Flux, following [docs/](docs/README.md).
 
 ## Contents
 
-```
+```text
 overlays/local/               Everything that only exists because this is k3d.
   bootstrap.sh                Gateway API CRDs, Cilium, LB pool, local DNS.
   lb-ipam.yaml                LoadBalancer IP pool on the k3d node network.
@@ -57,7 +57,7 @@ overlays/local/               Everything that only exists because this is k3d.
   dns/coredns-custom.yaml     Pods resolve kube.internal through BIND.
 clusters/, infrastructure/,   What Flux applies, in layers.
   apps/
-docs/                         Lessons: what to install next, by hand then with Flux.
+docs/                         Lessons: each product, compared by hand, then installed with Flux.
   adr/                        Decisions behind the platform.
 .github/renovate.json5        Renovate: Flux sources and charts, actions, the Gateway API and bind9 pins.
 .github/validate.sh           Builds every Flux Kustomization offline and runs kubeconform.
@@ -70,7 +70,7 @@ No Kustomize.
 
 ## Usage
 
-```sh
+```bash
 # dotfiles (zsh function): empty cluster, nodes NotReady
 kube-create
 
@@ -128,7 +128,7 @@ Local (`infrastructure/dev/cilium/values.yaml`):
 ## Shared values
 
 The cluster name, network, DNS address and registry are shared with dotfiles
-and os_build. The list is in dotfiles' [kubernetes.md](https://github.com/bourbonfgiles/dotfiles/blob/master/kubernetes.md#how-the-repos-fit).
+and os_build. The list is in [how the repos fit, in dotfiles' kubernetes.md](https://github.com/bourbonfgiles/dotfiles/blob/master/kubernetes.md#how-the-repos-fit).
 
 ## Working with the cluster
 
@@ -157,7 +157,7 @@ cluster.
 
 Cilium: merge the Renovate PR, let Flux upgrade, then check:
 
-```sh
+```bash
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmrelease cilium -n kube-system -w
 cilium status --context k3d-dev
@@ -167,7 +167,7 @@ dig @10.89.0.250 kube.internal SOA +short
 
 Fail: revert the merge, and Flux rolls Cilium back.
 
-```sh
+```bash
 git -C ~/repos/personal/kube_local pull
 git -C ~/repos/personal/kube_local revert --no-edit -m 1 \
   "$(git -C ~/repos/personal/kube_local log --merges -1 --format=%H --grep=/renovate/cilium)"
@@ -176,7 +176,7 @@ git -C ~/repos/personal/kube_local push
 
 Gateway API: run the PR's `bootstrap.sh` before merging:
 
-```sh
+```bash
 git -C ~/repos/personal/kube_local fetch
 git -C ~/repos/personal/kube_local switch <renovate branch>
 ~/repos/personal/kube_local/overlays/local/bootstrap.sh

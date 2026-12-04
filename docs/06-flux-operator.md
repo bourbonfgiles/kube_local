@@ -1,25 +1,20 @@
 # 6. Flux Operator, the Web UI and Discord alerts
 
-> You end up with: Flux managed by Flux Operator from a `FluxInstance` in
-> Git, the bootstrap files gone, the Flux Web UI at
-> `https://flux.kube.internal`, and every Flux failure posted to a Discord
-> channel.
-
 Run everything from the repo root; every path is relative to it:
 
-```sh
+```bash
 cd ~/repos/personal/kube_local
 ```
 
-## What it is
+## What we're building
 
-Lesson 2 installed Flux with `flux bootstrap`: the CLI wrote
-`gotk-components.yaml` and `gotk-sync.yaml` into Git, and upgrading means
-running it again. **Flux Operator** replaces that. It's a controller you
-install once; you describe the Flux you want in a **`FluxInstance`**, and it
-installs, upgrades and repairs the Flux controllers to match. The same
-operator serves the **Web UI**: a dashboard of every Flux object, its
-dependencies, events and history.
+Flux managed by Flux Operator from a FluxInstance in Git, the bootstrap
+files gone, the Flux Web UI at `https://flux.kube.internal`, and every Flux
+failure posted to a Discord channel.
+
+**Why:** upgrading Flux becomes a one-line commit instead of re-running
+`flux bootstrap`, the whole estate is visible in one UI, and failures reach
+you without looking.
 
 ```mermaid
 flowchart LR
@@ -31,8 +26,19 @@ flowchart LR
   gw -->|"port 9080"| op
 ```
 
-Flux installs the operator, and the operator runs Flux. The loop is
-intended: each can repair the other.
+helm-controller installs the operator, and the operator runs Flux. The loop
+is intended: each can repair the other.
+
+## 1. Concepts
+
+### Flux Operator
+
+Lesson 2 installed Flux with `flux bootstrap`: the CLI wrote
+`gotk-components.yaml` and `gotk-sync.yaml` into Git, and upgrading means
+running it again. **Flux Operator** replaces that: a controller installed
+once, which installs, upgrades and repairs the Flux controllers to match a
+**FluxInstance**. The same operator serves the **Web UI**: a dashboard of
+every Flux object, its dependencies, events and history.
 
 | Kind | What it is |
 | --- | --- |
@@ -42,10 +48,10 @@ intended: each can repair the other.
 
 | Without the operator | With it |
 | --- | --- |
-| `flux bootstrap` writes the controllers into Git | A `FluxInstance` names a version; the controllers aren't in Git |
-| Upgrade: rerun `flux bootstrap` with a newer CLI | Change `distribution.version` and push |
-| Add the image controllers: bootstrap again with `--components-extra` | Add them to `components` and push |
-| Health: `flux check` | Also the `FluxInstance` status, the `FluxReport` and the Web UI |
+| `flux bootstrap` writes the controllers into Git | A FluxInstance names a version; the controllers aren't in Git |
+| Upgrade: rerun `flux bootstrap` with a newer CLI | Change `spec.distribution.version` and push |
+| Add the image controllers: bootstrap again with `--components-extra` | Add them to `spec.components` and push |
+| Health: `flux check` | Also the FluxInstance status, the FluxReport and the Web UI |
 
 ### The Web UI's access
 
@@ -60,9 +66,9 @@ choice: read-only, and only your machine can reach the Gateway.
 
 ### Alerts to Discord
 
-The UI shows a failure when you look. The **notification-controller**, part
-of Flux since lesson 2, tells you without looking: every Flux controller
-sends it events, and it forwards the ones you select.
+The UI shows a failure when you look. **notification-controller**, part of
+Flux since lesson 2, tells you without looking: every Flux controller sends
+it events, and it forwards the ones an Alert selects.
 
 | Kind | Says |
 | --- | --- |
@@ -80,11 +86,11 @@ flowchart LR
 ```
 
 The webhook URL is a credential: anyone who has it can post to the channel.
-It goes in Git through SOPS (lesson 5), like the TSIG key.
+It goes in Git through SOPS ([lesson 5](05-sops.md)), like the TSIG key.
 
-## On EKS
+## 2. On EKS
 
-The same chart and the same `FluxInstance`, which is why it's worth learning
+The same chart and the same FluxInstance, which is why it's worth learning
 here: it's how Flux is increasingly installed in production. What differs:
 
 | | Here | On EKS |
@@ -95,27 +101,31 @@ here: it's how Flux is increasingly installed in production. What differs:
 | Reaching the UI pod | A CiliumNetworkPolicy for the Gateway (below) | The ALB targets pod IPs from the VPC, so the policy allows the VPC's CIDR instead |
 | Alerts | A Discord webhook, its URL in a SOPS Secret | Slack, Teams or PagerDuty; the URL from SOPS with KMS, or External Secrets. `eventMetadata.cluster` tells the clusters apart in one channel |
 
-## Requirements
+## 3. Prerequisites
 
-**In the cluster**: lessons 0 to 5 done. This lesson uses the HTTPS Gateway
-(lesson 4), its DNS name (lesson 3), the `infra-dev-config` layer
-(lesson 4) for the `FluxInstance`, and SOPS (lesson 5) for the webhook URL.
+**In the cluster**
 
-Check the version Flux runs now. The `FluxInstance` pins the same minor, so
+| Needs | From |
+| --- | --- |
+| The HTTPS Gateway and the `infra-dev-config` layer | [Lesson 4](04-cert-manager.md) |
+| DNS names for routes | [Lesson 3](03-external-dns.md) |
+| SOPS, for the webhook URL | [Lesson 5](05-sops.md) |
+
+Check the version Flux runs now. The FluxInstance pins the same minor, so
 the hand-over isn't also an upgrade:
 
-```sh
+```bash
 flux --context k3d-dev version
 ```
 
-**On your machine**: `kubectl`, `helm`, `flux`, `hubble`, `git`, `curl`,
+**On your machine:** `kubectl`, `helm`, `flux`, `hubble`, `git`, `curl`,
 `sops`, and `sofka` or `k9s` ([lesson 0](00-tools.md)).
 
-**In Discord**: a server where you can manage webhooks, and a channel for the
+**In Discord:** a server where you can manage webhooks, and a channel for the
 alerts. Server Settings > Integrations > Webhooks > New Webhook, pick the
-channel, then Copy Webhook URL. Keep it on the clipboard for step 4.
+channel, then Copy Webhook URL. Keep it on the clipboard for step 5.4.
 
-## By hand, for comparison
+## 4. By hand, for comparison
 
 > [!NOTE]
 > Read this, don't run it. Flux does the same from Git below.
@@ -123,7 +133,7 @@ channel, then Copy Webhook URL. Keep it on the clipboard for step 4.
 The upstream migration is a `helm install` and a `kubectl apply`:
 
 **Example only: don't run it**
-```sh
+```bash
 helm --kube-context k3d-dev upgrade --install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator --version 0.62.1 \
   -n flux-system -f values-base.yaml -f values-dev.yaml
 kubectl --context k3d-dev apply -f instance.yaml
@@ -134,7 +144,7 @@ Each values file becomes a ConfigMap below. `helm show values
 oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator --version 0.62.1`
 lists every key.
 
-## Install with Flux
+## 5. Configure and deploy
 
 | Kind | Name | File |
 | --- | --- | --- |
@@ -149,16 +159,18 @@ lists every key.
 | Secret, encrypted | `flux-system/discord-webhook` | `secrets/dev/flux-discord-webhook.yaml` |
 | Provider, Alert | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml` |
 
-Four commits, in this order: the operator and the UI, then the
-`FluxInstance`, then the bootstrap files' removal, then the Discord alerts.
-Each is checked before the next.
+> [!IMPORTANT]
+> Four commits, in this order, each checked before the next: the operator
+> and the UI, the FluxInstance, the bootstrap files' removal, then the
+> Discord alerts.
 
-### 1. The operator and the UI
+### 5.1 The operator and the UI
 
-The chart is published as OCI, so the release uses `chartRef` with an
-`OCIRepository`, as podinfo does.
+**Change:** the operator's chart, with the Web UI on. It's published as OCI,
+so the HelmRelease uses `spec.chartRef` with an OCIRepository, as podinfo's
+does.
 
-```sh
+```bash
 mkdir -p infrastructure/base/flux-operator infrastructure/dev/flux-operator
 ```
 
@@ -200,8 +212,8 @@ spec:
       name: flux-operator-values-${CLUSTER_NAME}
 ```
 
-What every cluster gets: the CRDs, the Web UI on port 9080, and its two
-ClusterRoles.
+Every cluster gets the CRDs, the Web UI on port 9080, and its two
+ClusterRoles:
 
 **Write `infrastructure/base/flux-operator/values.yaml`**
 ```yaml
@@ -222,8 +234,8 @@ data:
         createRoles: true
 ```
 
-What's this cluster's: the UI's access. Empty means the default, read-only
-with Secrets hidden. On EKS this file holds the OIDC settings.
+This cluster's UI access. Empty means the default, read-only with Secrets
+hidden. On EKS this file holds the OIDC settings.
 
 **Write `infrastructure/dev/flux-operator/values.yaml`**
 ```yaml
@@ -242,8 +254,8 @@ data:
       config: {}
 ```
 
-The route, in base like Grafana's will be: every cluster has the UI, and the
-domain is a variable. The Service is named after the release.
+The HTTPRoute is in base: every cluster has the UI, and the domain is a
+variable. The Service is named after the release.
 
 **Write `infrastructure/base/flux-operator/route.yaml`**
 ```yaml
@@ -265,12 +277,14 @@ spec:
           port: 9080
 ```
 
-`flux-system` is the one namespace here with NetworkPolicies, from
-bootstrap: every pod in it accepts traffic only on the ports they list, and
-only from pods. The chart adds one for port 9080, also from pods. Cilium's
-Gateway isn't a pod: its traffic to a backend carries Cilium's reserved
-`ingress` identity, which a plain NetworkPolicy can't name. So this cluster
-adds a Cilium policy for it, beside the route it serves:
+**Problem:** `flux-system` is the one namespace with NetworkPolicies, from
+bootstrap: its pods accept traffic only on listed ports, and only from pods.
+The chart adds one for port 9080, also from pods. The Gateway isn't a pod:
+its traffic to a backend carries Cilium's reserved `ingress` identity, which
+a plain NetworkPolicy can't name.
+
+**Change:** a CiliumNetworkPolicy allowing `fromEntities: [ingress]` to port
+9080, beside the HTTPRoute it serves.
 
 **Write `infrastructure/base/flux-operator/gateway-policy.yaml`**
 ```yaml
@@ -292,42 +306,30 @@ spec:
               protocol: TCP
 ```
 
-```sh
+```bash
 git add infrastructure/
 git commit -m "Flux Operator and the Web UI"
 git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmreleases -n flux-system -w
-```
-
-sofka / k9s: `:helmreleases flux-system`
-
-The operator runs, but with no `FluxInstance` it leaves Flux alone. The UI
-already works:
-
-```sh
 curl -s -o /dev/null -w '%{http_code}\n' https://flux.kube.internal/
 ```
 
-`200`, then open `https://flux.kube.internal` in Zen. If it hangs or returns
-`503`, the Gateway's traffic is being dropped:
+Expected: HelmRelease `flux-operator` Ready, then `200`. The operator runs,
+but with no FluxInstance it leaves Flux alone. Open
+`https://flux.kube.internal` in Zen.
 
-```sh
-hubble observe --namespace flux-system --verdict DROPPED --last 20
-```
+sofka / k9s: `:helmreleases flux-system`
 
-Run `cilium --context k3d-dev hubble port-forward` first if `hubble` can't
-connect.
+### 5.2 Hand Flux to the operator
 
-### 2. Hand Flux to the operator
-
-The `FluxInstance` says what `flux bootstrap` said in lesson 2, as fields:
-the same components, the same repo, branch, path and deploy key Secret, and
+**Change:** a FluxInstance saying, as fields, what `flux bootstrap` said in
+lesson 2: the same components, repo, branch, path and deploy key Secret, and
 the version Flux runs now. Its kind comes from the chart, so it goes in
-`infra-dev-config`, which lesson 4 made for exactly that. It's in `dev-config`
-rather than base because the sync path is this cluster's.
+`infra-dev-config`; it's not in base because the sync path is this
+cluster's.
 
-```sh
+```bash
 mkdir -p infrastructure/dev-config/flux
 ```
 
@@ -341,7 +343,7 @@ metadata:
   namespace: flux-system
 spec:
   distribution:
-    # The minor Flux runs now (`flux version`); bump it in Iterate
+    # The minor Flux runs now (`flux version`); bump it in Experiment
     version: "2.9.x"
     registry: ghcr.io/fluxcd
   components:
@@ -367,13 +369,13 @@ spec:
 
 | Field | Was, in lesson 2 |
 | --- | --- |
-| `components` | The four defaults plus `--components-extra` |
-| `cluster.networkPolicy: true` | The three NetworkPolicies bootstrap created |
-| `sync.url`, `ref`, `path` | `--owner`, `--repository`, `--branch`, `--path` |
-| `sync.pullSecret` | The deploy key Secret `flux-system` bootstrap made with `--read-write-key` |
-| `sync.interval` | The GitRepository's 1m |
+| `spec.components` | The four defaults plus `--components-extra` |
+| `spec.cluster.networkPolicy: true` | The three NetworkPolicies bootstrap created |
+| `spec.sync.url`, `ref`, `path` | `--owner`, `--repository`, `--branch`, `--path` |
+| `spec.sync.pullSecret` | The deploy key Secret `flux-system` bootstrap made with `--read-write-key` |
+| `spec.sync.interval` | The GitRepository's 1m |
 
-```sh
+```bash
 git add infrastructure/dev-config/
 git commit -m "Flux managed by Flux Operator"
 git push
@@ -381,33 +383,37 @@ flux --context k3d-dev reconcile kustomization infra-dev-config --with-source
 kubectl --context k3d-dev -n flux-system get fluxinstance flux -w
 ```
 
-`READY True`. If `2.9.x` resolves to a newer patch than `flux version`
-showed, the controllers roll one by one; Kustomizations carry on where they
-were. sofka / k9s: `:fluxinstances flux-system`, `d`
+Expected: `READY True`. If `2.9.x` resolves to a newer patch than
+`flux version` showed, the controllers roll one by one; Kustomizations carry
+on where they were.
 
-Now the gate for step 3. The operator has taken over the bootstrap objects
-when the Kustomization that used to own the controllers no longer does:
+sofka / k9s: `:fluxinstances flux-system`, `d`
 
-```sh
+**The gate for 5.3:** the operator has taken over when Kustomization
+`flux-system` no longer owns the controllers:
+
+```bash
 flux --context k3d-dev trace -n flux-system deployment kustomize-controller
 kubectl --context k3d-dev get fluxreport -n flux-system flux -o yaml
 ```
 
-The trace should say it's not managed by a Flux Kustomization. If it still
-names `flux-system`, wait a reconcile and check again: don't go on until it
-doesn't.
+Expected: the trace says the Deployment isn't managed by a Flux
+Kustomization. If it still names `flux-system`, wait a reconcile and check
+again: don't go on until it doesn't.
 
 > [!CAUTION]
-> Step 3 deletes the files the `flux-system` Kustomization built the
-> controllers from. While it still owns them, removing the files means
-> pruning Flux itself.
+> 5.3 deletes the files Kustomization `flux-system` built the controllers
+> from. While it still owns them, removing the files means pruning Flux
+> itself.
 
-### 3. Remove the bootstrap files
+### 5.3 Remove the bootstrap files
 
-The operator now writes the `flux-system` GitRepository and Kustomization
-itself, so the files in Git would only fight it.
+**Problem:** the operator now writes GitRepository and Kustomization
+`flux-system` itself, so the bootstrap files in Git would fight it.
 
-```sh
+**Change:** `git rm` the folder.
+
+```bash
 git rm -r clusters/dev/flux-system
 git commit -m "Remove the flux bootstrap files"
 git push
@@ -416,14 +422,15 @@ flux --context k3d-dev check
 kubectl --context k3d-dev get kustomizations,helmreleases -A
 ```
 
-Every Kustomization and HelmRelease `Ready`, every controller still running.
+Expected: every Kustomization and HelmRelease Ready, every controller still
+running.
 
-### 4. Failures to Discord
+### 5.4 Failures to Discord
 
-The webhook URL, encrypted on its way to disk as in lesson 5. `read -s`
-keeps it out of your shell history and off the screen:
+**Change:** the webhook URL as an encrypted Secret, then a Provider and an
+Alert. `read -s` keeps the URL out of shell history and off the screen:
 
-```sh
+```bash
 read -rs 'url?Discord webhook URL: '; echo
 f=secrets/dev/flux-discord-webhook.yaml
 kubectl --context k3d-dev -n flux-system create secret generic discord-webhook \
@@ -433,13 +440,11 @@ unset url
 grep -c '^sops:' "$f"
 ```
 
-`1`: it's encrypted. Flux's Discord provider reads the URL from the `address`
-key.
+Expected: `1`: it's encrypted. The Discord Provider reads the URL from the
+`address` key.
 
-The Provider and the Alert are this cluster's: its channel, its name in each
-message. `*` selects every object of a kind, but only in one namespace, so
-each namespace with a HelmRelease or a chart source gets its own lines.
-Errors only: `info` would post every successful reconcile too.
+The Provider and Alert are this cluster's: its channel, its name in each
+message.
 
 **Write `infrastructure/dev-config/flux/notifications.yaml`**
 ```yaml
@@ -482,7 +487,13 @@ spec:
     - { kind: OCIRepository, name: "*", namespace: podinfo }
 ```
 
-```sh
+| Field | Why |
+| --- | --- |
+| Alert `spec.eventSeverity: error` | Only failures; `info` would post every successful reconcile too |
+| Alert `spec.eventMetadata.cluster` | Added to every message, so clusters can share a channel |
+| Alert `spec.eventSources` | `name: "*"` selects every object of a kind, but only in one namespace, so each namespace with a HelmRelease or chart source gets its own lines |
+
+```bash
 git add secrets/ infrastructure/dev-config/
 git commit -m "Flux alerts to Discord"
 git push
@@ -491,94 +502,84 @@ flux --context k3d-dev get alert-providers -n flux-system
 flux --context k3d-dev get alerts -n flux-system
 ```
 
-Both `Ready`. Nothing posts until something fails: exercise 1 is the test.
+Expected: both Ready. Nothing posts until something fails: exercise 1 is the
+test.
+
 sofka / k9s: `:providers flux-system`, `:alerts flux-system`
 
-### 5. Look at it
+## 6. Verify
 
-`https://flux.kube.internal`:
+Open `https://flux.kube.internal`:
 
 | Look at | Where | Compare with |
 | --- | --- | --- |
 | Everything not Ready | The front page | `flux --context k3d-dev get all -A --status-selector ready=false`; sofka `ctrl-z` |
-| What podinfo depends on | `podinfo` HelmRelease, its graph | sofka `:gitops`; `flux --context k3d-dev trace` |
+| What podinfo depends on | HelmRelease `podinfo`, its graph | sofka `:gitops`; `flux --context k3d-dev trace` |
 | What changed, in order | A Kustomization's history | `flux --context k3d-dev events -A` |
-| The Flux install itself | The `FluxInstance` and report | `kubectl --context k3d-dev get fluxreport -n flux-system flux -o yaml` |
+| The Flux install itself | The FluxInstance and report | `kubectl --context k3d-dev get fluxreport -n flux-system flux -o yaml` |
 
 The UI is good at the whole estate and what depends on what. sofka stays
 faster for one broken thing.
 
-## Iterate
+## 7. Experiment
 
-Every change is a commit. New or changed lines sit between `# ── new ──` and
-`# ── end new ──`.
+Each row is one commit, then its revert unless it says otherwise. Try any
+you like.
 
-### Changes worth knowing
-
-Each row is one commit, then its revert unless it says otherwise. Try any you like.
-
-| Change | File | What happens |
+| Change | File | Result |
 | --- | --- | --- |
 | `distribution.version: "2.10.x"` | `infrastructure/dev-config/flux/instance.yaml` | A Flux upgrade as a commit: the operator rolls the controllers to 2.10, and `flux --context k3d-dev version` shows it. Keep this one; your CLI is 2.10 |
 | `eventSeverity: info` | `infrastructure/dev-config/flux/notifications.yaml` | Every reconcile that changes something posts too: upgrades, applies, new artifacts. Useful for a deploy log, noisy as an alarm |
-| `suspend: true` on the Alert | `infrastructure/dev-config/flux/notifications.yaml` | Silence while you break things on purpose. Events during it are dropped, not queued |
+| `suspend: true` on the Alert | `infrastructure/dev-config/flux/notifications.yaml` | Silence while breaking things on purpose. Events during it are dropped, not queued |
 | Delete `gateway-policy.yaml` | `infrastructure/base/flux-operator/gateway-policy.yaml` | The UI hangs, then `503`. `hubble observe --namespace flux-system --verdict DROPPED` shows `ingress` → `flux-operator` dropped. Put it back |
 | Remove `image-automation-controller` from `components` | `infrastructure/dev-config/flux/instance.yaml` | The operator deletes that Deployment within a reconcile. Put it back before lesson 9 |
 | `web.config` with `authentication.type: Anonymous`, `anonymous.groups: [flux-web-admins]`, plus a ClusterRoleBinding of `flux-web-admins` to `flux-web-admin` | `infrastructure/dev/flux-operator/values.yaml`, a new file beside it | Reconcile, suspend and resume buttons appear for everyone who reaches the page. Bound to `flux-web-user` instead, it can read Secrets, which the default can't |
 
-## Exercises
+## 8. Troubleshooting
 
-1. Break podinfo's chart: set `ref.tag` in
-   `apps/base/podinfo/source.yaml` to a tag that
-   doesn't exist and push. Discord gets the `OCIRepository` error with
-   `cluster: dev`; find the same failure in the UI, then sofka. Revert.
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| The UI hangs, or returns `503` | The `flux-system` NetworkPolicies drop the Gateway's traffic, which isn't from a pod | Keep `gateway-policy.yaml`. `hubble observe --namespace flux-system --verdict DROPPED --last 20` shows the drop; run `cilium --context k3d-dev hubble port-forward` first if `hubble` can't connect |
+| Flux's controllers disappear after 5.3 | The bootstrap files were removed before the operator owned the controllers | The `flux trace` gate in 5.2 |
+| Controllers roll back to an older version | `distribution.version` is older than what runs: a downgrade | Match the running minor first; upgrade as its own commit |
+| helm-controller is broken, so it can't fix the operator | The loop: helm-controller installs the operator, the operator runs helm-controller | Upgrade the operator with the **Example only** `helm` command in section 4; the HelmRelease adopts the release again afterwards |
+| A failure posts nothing | Its namespace isn't in the Alert's `eventSources`: `*` doesn't cross namespaces | Each later lesson adds its namespaces; podinfo's lines go in lesson 10 |
+| Something is stuck but nothing posts | Errors only: a `dependsOn` that's never met isn't a failure | Check the UI or `flux --context k3d-dev get all -A --status-selector ready=false` |
+| Silence, and Flux is down | If Flux or notification-controller is down, nothing posts | Watch Flux from outside it: [lesson 7](07-monitoring.md)'s Alertmanager can |
+
+> [!NOTE]
+> A rebuild no longer uses `flux bootstrap`. The deploy key Secret is the
+> one piece made by hand: `flux create secret git` generates a key and prints
+> the public half to add to GitHub with write access. Then the operator and
+> the FluxInstance:
+>
+> **Example only: after a rebuild**
+> ```bash
+> flux --context k3d-dev create secret git flux-system -n flux-system \
+>   --url=ssh://git@github.com/bourbonfgiles/kube_local
+> helm --kube-context k3d-dev install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
+>   --version 0.62.1 -n flux-system
+> kubectl --context k3d-dev apply -f infrastructure/dev-config/flux/instance.yaml
+> ```
+
+## 9. Exercises
+
+1. Break podinfo's chart: set `ref.tag` in `apps/base/podinfo/source.yaml`
+   to a tag that doesn't exist and push. Discord gets the OCIRepository
+   error with `cluster: dev`; find the same failure in the UI, then sofka.
+   Revert.
 2. Write down how this cluster now comes back after `kube-delete` /
    `kube-create`: no `flux bootstrap`, so what creates the deploy key Secret,
-   the operator and the `FluxInstance`, in what order? Compare with the
-   **Example only** under Where it gets hard.
-3. Rotate the webhook: delete it in Discord, make a new one, and rerun step
-   4's first block with the new URL. It overwrites the encrypted file. Push,
+   the operator and the FluxInstance, in what order? Compare with the
+   **Example only** under Troubleshooting.
+3. Rotate the webhook: delete it in Discord, make a new one, and rerun 5.4's
+   first block with the new URL. It overwrites the encrypted file. Push,
    then break something to prove the new one works and the old one doesn't.
 4. Harder: with the Anonymous admin row applied, suspend `podinfo` from the
    UI. Find in `kubectl --context k3d-dev get helmrelease podinfo -n podinfo
    -o yaml` what that did, and why Flux doesn't undo it from Git.
 
-## Where it gets hard
-
-- Removing `clusters/dev/flux-system/` before the operator owns the
-  controllers prunes Flux. The `flux trace` gate in step 2 is the check.
-- A `distribution.version` older than what runs is a downgrade. Match the
-  minor first, upgrade as its own commit.
-- The loop: Flux installs the operator, the operator runs Flux. If
-  helm-controller is broken, upgrade the operator with the **Example only**
-  `helm` command above; the HelmRelease adopts the release again afterwards.
-- An Alert's `*` doesn't cross namespaces. Each later lesson that adds a
-  namespace with a HelmRelease needs its lines in `notifications.yaml`, and
-  podinfo's go when it's retired in lesson 10. A failure in a namespace the
-  Alert doesn't list is silent.
-- Silence isn't health. If Flux itself, or the notification-controller, is
-  down, nothing posts. Something outside Flux has to watch Flux: lesson 7's
-  Alertmanager can.
-- Errors only: something stuck without failing, such as a `dependsOn` that's
-  never met, posts nothing.
-- `flux-system` NetworkPolicies drop anything that isn't a pod, so the UI
-  behind the Gateway needs the Cilium policy. The symptom is a hang, not an
-  error.
-- A rebuild no longer uses `flux bootstrap`. The deploy key Secret is the one
-  piece made by hand: `flux create secret git` generates a key and prints the
-  public half to add to GitHub with write access. Then the operator and the
-  instance:
-
-  **Example only: after a rebuild**
-  ```sh
-  flux --context k3d-dev create secret git flux-system -n flux-system \
-    --url=ssh://git@github.com/bourbonfgiles/kube_local
-  helm --kube-context k3d-dev install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
-    --version 0.62.1 -n flux-system
-  kubectl --context k3d-dev apply -f infrastructure/dev-config/flux/instance.yaml
-  ```
-
-## Coming from Argo CD
+## 10. Coming from Argo CD
 
 | Argo CD | Flux with the operator |
 | --- | --- |
@@ -593,12 +594,21 @@ How they differ: the Argo CD UI is also where you create and edit
 applications. The Flux UI only shows and nudges: every change is still a
 commit.
 
-## Links
+## 11. Summary
 
-- <https://fluxoperator.dev/web-ui/>
-- <https://fluxoperator.dev/docs/guides/migration/>
-- <https://fluxoperator.dev/docs/instance/controllers/>
-- <https://fluxoperator.dev/docs/web-ui/user-management/>
-- <https://fluxoperator.dev/docs/web-ui/web-config-api/>
-- <https://fluxcd.io/flux/components/notification/providers/#discord>
-- <https://fluxcd.io/flux/components/notification/alerts/>
+- A FluxInstance in `infra-dev-config` replaces the bootstrap files; Flux
+  upgrades are a `distribution.version` commit.
+- The Web UI at `flux.kube.internal` is read-only, behind a
+  CiliumNetworkPolicy for the Gateway.
+- A Provider and an Alert post every Flux error to Discord, per namespace.
+- [Lesson 7](07-monitoring.md) adds Prometheus and Grafana.
+
+**Further reading**
+
+- [Flux Web UI](https://fluxoperator.dev/web-ui/)
+- [Migrating from bootstrap to Flux Operator](https://fluxoperator.dev/docs/guides/migration/)
+- [FluxInstance controllers](https://fluxoperator.dev/docs/instance/controllers/)
+- [Web UI user management](https://fluxoperator.dev/docs/web-ui/user-management/)
+- [Web UI config API](https://fluxoperator.dev/docs/web-ui/web-config-api/)
+- [Discord Provider](https://fluxcd.io/flux/components/notification/providers/#discord)
+- [Alert reference](https://fluxcd.io/flux/components/notification/alerts/)

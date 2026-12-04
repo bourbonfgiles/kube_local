@@ -1,28 +1,19 @@
 # 16. Chaos Mesh with an on/off switch
 
-> You end up with: scheduled experiments that kill pods, add latency and burn
-> CPU in the shop, all switched on and off by one value in Git.
-
 Run everything from the repo root; every path is relative to it:
 
-```sh
+```bash
 cd ~/repos/personal/kube_local
 ```
 
-## What it is
+## What we're building
 
-Chaos engineering is breaking things on purpose, on a schedule, to find out
-what copes before a real failure does it for you. Netflix's Chaos Monkey
-started it by killing instances at random. **Chaos Mesh** does the same inside
-Kubernetes, with an experiment kind per kind of failure:
+Scheduled experiments that kill pods, add latency and burn CPU in the shop,
+all switched on and off by one value in Git.
 
-| Kind | Breaks |
-| --- | --- |
-| `PodChaos` | Kills pods or containers, or makes them fail |
-| `NetworkChaos` | Adds latency, loss, duplication or a partition between pods |
-| `StressChaos` | Burns CPU or memory inside a container |
-| `IOChaos`, `TimeChaos`, `DNSChaos`... | Slow disks, skewed clocks, wrong DNS answers |
-| `Schedule` | Runs any of the above on a cron schedule |
+**Why:** breaking things on purpose, on a schedule, finds out what copes
+before a real failure does. One switch in Git makes it safe to leave
+installed.
 
 ```mermaid
 flowchart LR
@@ -33,35 +24,61 @@ flowchart LR
   dash["chaos-dashboard :2333"] --> ctrl
 ```
 
-The controller decides what to break; a privileged **chaos-daemon** on every
-node does it, reaching containers through the container runtime. A `Schedule`
-is paused when it carries `experiment.chaos-mesh.org/pause: "true"`; any other
-value runs it. That's the switch this lesson builds.
+## 1. Concepts
 
-## On EKS
+Netflix's Chaos Monkey started chaos engineering by killing instances at
+random. **Chaos Mesh** does the same inside Kubernetes, with a kind per kind
+of failure:
 
-AWS Fault Injection Service for AWS-level faults (terminate instances, throttle
-APIs), or Chaos Mesh/Litmus on EKS for pod-level ones. On EKS the runtime is
-containerd at its default socket, so the k3s socket setting below goes away.
+| Kind | Breaks |
+| --- | --- |
+| `PodChaos` | Kills pods or containers, or makes them fail |
+| `NetworkChaos` | Adds latency, loss, duplication or a partition between pods |
+| `StressChaos` | Burns CPU or memory inside a container |
+| `IOChaos`, `TimeChaos`, `DNSChaos`... | Slow disks, skewed clocks, wrong DNS answers |
+| `Schedule` | Runs any of the above on a cron schedule |
 
-## Requirements
+| Component | Does |
+| --- | --- |
+| chaos-controller-manager | Decides what to break; creates an experiment from each Schedule run |
+| chaos-daemon | A privileged DaemonSet that does the breaking, reaching containers through the container runtime |
+| chaos-dashboard | A UI on port 2333 |
 
-**In the cluster**: Flux (lesson 2) and something worth breaking: the
-OpenTelemetry Demo (lesson 11) shows failures clearly in Jaeger and Grafana.
+A Schedule is paused when it carries the annotation
+`experiment.chaos-mesh.org/pause: "true"`; any other value runs it. That's
+the switch this lesson builds, with kustomize-controller's
+`postBuild.substitute` setting the value.
 
-**On your machine**: `kubectl`, `helm`, `flux`, `git`, and `sofka`
-or `k9s` ([lesson 0](00-tools.md)).
+## 2. On EKS
 
-## By hand, for comparison
+AWS Fault Injection Service for AWS-level faults (terminate instances,
+throttle APIs), or Chaos Mesh/Litmus on EKS for pod-level ones. On EKS the
+runtime is containerd at its default socket, so the k3s socket setting below
+goes away.
+
+## 3. Prerequisites
+
+**In the cluster:** Flux ([lesson 2](02-flux.md)) and something worth
+breaking: the OpenTelemetry Demo ([lesson 11](11-otel-demo.md)) shows
+failures clearly in Jaeger and Grafana.
+
+```bash
+kubectl --context k3d-dev get pods -n otel-demo
+```
+
+**On your machine:** `kubectl`, `helm`, `flux`, `git`, and `sofka` or `k9s`
+([lesson 0](00-tools.md)).
+
+## 4. By hand, for comparison
 
 > [!NOTE]
 > Read this, don't run it. Below, experiments live in Git behind one switch.
 
 By hand, Chaos Mesh is one `helm` command, and an experiment runs the moment
-you apply it:
+it's applied:
 
 **Example only: don't run it**
-```sh
+```bash
 helm --kube-context k3d-dev upgrade --install chaos-mesh chaos-mesh --repo https://charts.chaos-mesh.org \
   --version 2.8.5 -n chaos-mesh --create-namespace -f values-dev.yaml
 kubectl --context k3d-dev apply -f pod-kill.yaml
@@ -69,7 +86,7 @@ kubectl --context k3d-dev apply -f pod-kill.yaml
 
 Nothing records who broke what, or how to stop it all at once.
 
-## Install with Flux
+## 5. Configure
 
 | Kind | Name | File |
 | --- | --- | --- |
@@ -77,17 +94,21 @@ Nothing records who broke what, or how to stop it all at once.
 | HelmRepository | `chaos-mesh` | `infrastructure/base/chaos-mesh/source.yaml` |
 | HelmRelease | `chaos-mesh` | `infrastructure/base/chaos-mesh/release.yaml` |
 | ConfigMap | `chaos-mesh-values-dev` | `infrastructure/dev/chaos-mesh/values.yaml` |
-| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: `chaos-mesh` |
 | HTTPRoute | `chaos-mesh/dashboard` | `infrastructure/base/chaos-mesh/route.yaml` |
+| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: adds `chaos-mesh` |
 | Kustomization | `flux-system/chaos` | `clusters/dev/chaos.yaml` |
 | Namespace, Schedules | `chaos` | `chaos/*.yaml` |
 
-### 1. The chart
+### 5.1 The chart
 
-The HelmRelease reads only the dev ConfigMap, `chaos-mesh-values-${CLUSTER_NAME}`:
-the containerd socket is k3s's.
+**Problem:** the chart's default runtime is Docker; k3s runs containerd at
+its own socket.
 
-```sh
+**Change:** the chart, with dev values for k3s's containerd. The
+HelmRelease reads only the dev ConfigMap,
+`chaos-mesh-values-${CLUSTER_NAME}`: nothing here is shared.
+
+```bash
 mkdir -p infrastructure/base/chaos-mesh infrastructure/dev/chaos-mesh chaos
 ```
 
@@ -154,6 +175,10 @@ data:
       securityMode: false   # no login; local only
 ```
 
+### 5.2 The dashboard route
+
+**Change:** an HTTPRoute to Service `chaos-dashboard` on port 2333.
+
 **Write `infrastructure/base/chaos-mesh/route.yaml`**
 ```yaml
 # infrastructure/base/chaos-mesh/route.yaml
@@ -174,8 +199,10 @@ spec:
           port: 2333
 ```
 
-Its namespace goes in the Alert. `chaos` below holds only Chaos Mesh objects,
-and its Kustomization is in `flux-system`, so it needs no lines:
+### 5.3 Failures in `chaos-mesh` to Discord
+
+**Change:** two lines in the Alert. Namespace `chaos` holds only Chaos Mesh
+objects, and its Kustomization is in `flux-system`, so it needs none.
 
 **Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
@@ -283,12 +310,13 @@ spec:
     # ── end new ──
 ```
 
-### 2. The switch
+### 5.4 The switch
 
-Experiments get their own folder and Kustomization, so one variable reaches
-all of them, and so they apply only after the CRDs exist.
-`postBuild.substitute` replaces `${CHAOS_PAUSED}` in every file under
-`./chaos` before applying; `${CHAOS_PAUSED:=true}` means "true if unset".
+**Problem:** experiments need one value that reaches all of them, and they
+can only apply once Chaos Mesh's CRDs exist.
+
+**Change:** a Kustomization `chaos` for folder `./chaos`, depending on
+`infra-dev`, with `postBuild.substitute` setting `CHAOS_PAUSED`.
 
 **Write `clusters/dev/chaos.yaml`**
 ```yaml
@@ -313,9 +341,15 @@ spec:
       CHAOS_PAUSED: "true"
 ```
 
-### 3. Experiments on a schedule
+| Field | Why |
+| --- | --- |
+| `spec.dependsOn` | Waits for `infra-dev`, which installs Chaos Mesh and its CRDs |
+| `spec.postBuild.substitute.CHAOS_PAUSED` | Replaces `${CHAOS_PAUSED}` in every file under `./chaos` before applying |
 
-Each carries the pause annotation:
+### 5.5 Experiments on a schedule
+
+**Change:** a namespace and two Schedules, each with the pause annotation.
+`${CHAOS_PAUSED:=true}` means "true if unset".
 
 **Write `chaos/namespace.yaml`**
 ```yaml
@@ -375,35 +409,50 @@ spec:
     duration: 2m
 ```
 
-### 4. Push and look
+| Field | Why |
+| --- | --- |
+| `metadata.annotations` pause value | Quoted: annotation values are strings, and an unquoted `true` is rejected |
+| `spec.concurrencyPolicy: Forbid` | No new run while the last is still going |
+| `spec.historyLimit` | Keeps the last five experiments for inspection |
+| `podChaos.selector.namespaces` | Scope: only the shop |
 
-```sh
+> [!WARNING]
+> Don't `kubectl apply` files from `chaos/` by hand. Without
+> kustomize-controller's substitution, the annotation is the literal string
+> `${CHAOS_PAUSED:=true}`, which isn't `"true"`, so the Schedule runs. To
+> check one is valid, use
+> `kubectl --context k3d-dev apply --dry-run=server -f chaos/pod-kill.yaml`.
+
+## 6. Deploy
+
+```bash
 git pull
 git add clusters/ infrastructure/ chaos/
 git commit -m "Chaos Mesh and paused experiments"
 git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
-kubectl --context k3d-dev get schedules -n chaos
 ```
 
-They're there, paused. The dashboard is at <https://chaos.kube.internal>.
+## 7. Verify
 
-sofka / k9s: `:schedules chaos`
+```bash
+kubectl --context k3d-dev get helmreleases -n chaos-mesh
+kubectl --context k3d-dev get schedules -n chaos
+kubectl --context k3d-dev get schedule pod-kill -n chaos -o jsonpath='{.metadata.annotations}'
+```
 
-> [!WARNING]
-> Don't `kubectl apply` files from `chaos/` by hand. Without Flux, the
-> annotation is the literal string `${CHAOS_PAUSED:=true}`, which isn't
-> `"true"`, so the Schedule runs. To check one is valid, use
-> `kubectl --context k3d-dev apply --dry-run=server -f chaos/pod-kill.yaml`.
+Expected: the HelmRelease Ready, both Schedules listed, and
+`experiment.chaos-mesh.org/pause` `"true"`: they're there, paused. The
+dashboard is at <https://chaos.kube.internal>.
 
-## Iterate
+sofka / k9s: `:schedules chaos`.
 
-Every change is a commit; the last step pauses everything again. New or
-changed lines sit between `# ── new ──` and `# ── end new ──`.
+## 8. Experiment
 
-What broke, in order:
+Every change is a commit; 8.2 pauses everything again. What broke, in
+order:
 
-```sh
+```bash
 kubectl --context k3d-dev get events -n otel-demo --sort-by=.lastTimestamp
 ```
 
@@ -411,11 +460,14 @@ sofka `T` on a Deployment; k9s `:events otel-demo`.
 
 > [!TIP]
 > A sofka extra ([lesson 0](00-tools.md)), and where its timeline earns its
-> keep. Open `:workloads otel-demo` before you flip the switch: `ctrl-z` keeps
-> only what's hurt right now, `T` on a Deployment says when it lost pods and
-> when it had them back, and `:bundle` on it writes the incident up for you.
+> keep. Open `:workloads otel-demo` before flipping the switch: `ctrl-z`
+> keeps only what's hurt right now, `T` on a Deployment says when it lost
+> pods and when it had them back, and `:bundle` on it writes the incident
+> up.
 
-### 1. Flip the switch
+### 8.1 Flip the switch
+
+**Change:** `CHAOS_PAUSED: "false"`.
 
 **Replace `clusters/dev/chaos.yaml`**
 
@@ -467,7 +519,7 @@ spec:
       # ── end new ──
 ```
 
-And every minute rather than five, while you watch:
+**Change:** pod-kill every minute rather than five, while you watch.
 
 **Replace `chaos/pod-kill.yaml`**
 
@@ -517,7 +569,7 @@ spec:
       namespaces: [otel-demo]
 ```
 
-```sh
+```bash
 git pull
 git add clusters/dev/chaos.yaml chaos/pod-kill.yaml
 git commit -m "Chaos on, pod-kill every minute"
@@ -526,25 +578,22 @@ flux --context k3d-dev reconcile kustomization chaos --with-source
 kubectl --context k3d-dev get pods -n otel-demo -w
 ```
 
-A random demo pod dies each minute, and each run leaves a PodChaos in
-`chaos`: `kubectl --context k3d-dev get podchaos -n chaos`. Which ones does the
-shop notice?
+Expected: a random demo pod dies each minute, and each run leaves a
+PodChaos in `chaos`: `kubectl --context k3d-dev get podchaos -n chaos`.
+Which ones does the shop notice?
 
-### Changes worth knowing
+With the switch on, each row below is one commit, then its revert. Try any
+you like.
 
-Each row is one commit, then its revert. What happens is the point; try any you like.
-
-Do these with the switch on, before pausing everything again.
-
-| Change | File | What happens |
+| Change | File | Result |
 | --- | --- | --- |
-| `action: pod-kill`, `mode: fixed-percent`, `value: "50"` | `chaos/pod-kill.yaml` | Half the namespace dies each run. |
-| `action: container-kill`, `mode: one`, `containerNames: [cart]`, selector `app.kubernetes.io/component: cart` | `chaos/pod-kill.yaml` | `RESTARTS` goes up; the pod survives. |
-| A one-off `NetworkChaos`, `delay.latency: 200ms`, `duration: 2m`, on cart, with the same pause annotation | `chaos/latency-now.yaml` | Slow cart spans in Jaeger for two minutes. It runs once, so `git rm` it afterwards. |
+| `action: pod-kill`, `mode: fixed-percent`, `value: "50"` | `chaos/pod-kill.yaml` | Half the namespace dies each run |
+| `action: container-kill`, `mode: one`, `containerNames: [cart]`, selector `app.kubernetes.io/component: cart` | `chaos/pod-kill.yaml` | `RESTARTS` goes up; the pod survives |
+| A one-off NetworkChaos, `delay.latency: 200ms`, `duration: 2m`, on cart, with the same pause annotation | `chaos/latency-now.yaml` | Slow cart spans in Jaeger for two minutes. It runs once, so `git rm` it afterwards |
 
-### 2. Pause everything
+### 8.2 Pause everything
 
-Back to the install's experiments, paused:
+**Change:** pod-kill back to every 5 minutes, and `CHAOS_PAUSED: "true"`.
 
 **Replace `chaos/pod-kill.yaml`**
 
@@ -588,10 +637,8 @@ spec:
   historyLimit: 5
   concurrencyPolicy: Forbid
   podChaos:
-    # ── new ──
     action: pod-kill
     mode: one
-    # ── end new ──
     selector:
       namespaces: [otel-demo]
 ```
@@ -646,7 +693,7 @@ spec:
       # ── end new ──
 ```
 
-```sh
+```bash
 git pull
 git add clusters/dev/chaos.yaml chaos/pod-kill.yaml
 git commit -m "Chaos paused"
@@ -655,51 +702,68 @@ flux --context k3d-dev reconcile kustomization chaos --with-source
 kubectl --context k3d-dev get schedules -n chaos
 ```
 
-## Exercises
+Expected: no new experiments start; running ones finish their `duration`.
+
+## 9. Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Every experiment fails to inject | chaos-daemon can't find containers: the chart's default runtime is Docker | `chaosDaemon.runtime: containerd` and k3s's `socketPath` (5.1) |
+| Kustomization `chaos` fails: annotation value is a boolean | The pause value is unquoted, so YAML makes `true` a boolean | Quote `"${CHAOS_PAUSED:=true}"` |
+| A Schedule runs though the switch is off | It was applied by hand: the annotation is the literal `${CHAOS_PAUSED:=true}` | Let kustomize-controller apply it; `--dry-run=server` to check |
+| Flipping the switch back has no effect at once | Running experiments finish their `duration` | Wait, or use the emergency stop (exercise 3) |
+| Delays don't seem to land | NetworkChaos uses `tc` in the pod's network namespace; untested here beside Cilium's BPF programs | Check with Hubble |
+
+> [!CAUTION]
+> Scope selectors to namespaces you mean. One that matches `kube-system`
+> takes the cluster down with it.
+
+> [!NOTE]
+> chaos-daemon runs privileged in the host's PID namespace. That's normal
+> for Chaos Mesh, and a reason it stays off clusters you don't own.
+
+## 10. Exercises
 
 1. Flip `CHAOS_PAUSED` to `"false"` and push. Watch
-   `kubectl --context k3d-dev get pods -n otel-demo -w`, the
-   dashboard's timeline and Jaeger. Flip it back: no new experiments start;
-   running ones finish their `duration`.
-2. A `StressChaos` schedule burning CPU in one service, and find it in
+   `kubectl --context k3d-dev get pods -n otel-demo -w`, the dashboard's
+   timeline and Jaeger. Flip it back: no new experiments start; running
+   ones finish their `duration`.
+2. A StressChaos Schedule burning CPU in one service, and find it in
    Grafana.
-3. Emergency stop without Git. Suspend first, or Flux puts the old value back:
-   ```sh
+3. Emergency stop without Git. Suspend first, or kustomize-controller puts
+   the old value back:
+   ```bash
    flux --context k3d-dev suspend kustomization chaos
    kubectl --context k3d-dev -n chaos annotate schedules --all \
      experiment.chaos-mesh.org/pause=true --overwrite
    ```
-   Fix Git and push, then resume Flux and lift the pause:
-   ```sh
+   Fix Git and push, then resume the Kustomization and lift the pause:
+   ```bash
    flux --context k3d-dev resume kustomization chaos
    kubectl --context k3d-dev -n chaos annotate schedules --all \
      experiment.chaos-mesh.org/pause-
    ```
    From a TUI, sofka `t` suspends and resumes; k9s `Shift-t` (dotfiles
    plugin).
-4. Harder: decide which demo services cope with losing a pod and which don't,
-   then fix one with `replicas: 2` and a PodDisruptionBudget in its values, and
-   prove it with the same experiment.
-
-## Where it gets hard
-
-- The chart's default runtime is Docker. Without the containerd settings the
-  daemon can't find containers and every experiment fails to inject.
-- Annotation values are strings. Quote `"${CHAOS_PAUSED:=true}"`, or YAML
-  makes `true` a boolean and the object is rejected.
-- `chaos-daemon` runs privileged in the host's PID namespace. That's normal
-  for Chaos Mesh, and a reason it stays off clusters you don't own.
-- Scope selectors to namespaces you mean. One that matches `kube-system` takes
-  the cluster down with it.
-- `NetworkChaos` uses `tc` inside the pod's network namespace. It's untested
-  here alongside Cilium's BPF programs; Hubble shows whether delays land.
+4. Harder: decide which demo services cope with losing a pod and which
+   don't, then fix one with `replicas: 2` and a PodDisruptionBudget in its
+   values, and prove it with the same experiment.
 
 A lighter alternative is kube-monkey: opt-in by label, kills pods on a
 schedule, and nothing else.
 
-## Links
+## 11. Summary
 
-- <https://chaos-mesh.org/docs/basic-features/>
-- <https://chaos-mesh.org/docs/production-installation-using-helm/>
-- <https://chaos-mesh.org/docs/define-scheduling-rules/>
-- <https://fluxcd.io/flux/components/kustomize/kustomizations/#post-build-variable-substitution>
+- Chaos Mesh breaks pods, networks and CPU through kinds such as PodChaos
+  and NetworkChaos; a Schedule runs them on cron.
+- One `postBuild.substitute` value on Kustomization `chaos` pauses or runs
+  every Schedule through its annotation.
+- Never apply `chaos/` by hand: unsubstituted, the switch is on.
+- This is the last lesson; [the lesson index](README.md) lists them all.
+
+**Further reading**
+
+- [Chaos Mesh basic features](https://chaos-mesh.org/docs/basic-features/)
+- [Chaos Mesh production install with Helm](https://chaos-mesh.org/docs/production-installation-using-helm/)
+- [Chaos Mesh scheduling rules](https://chaos-mesh.org/docs/define-scheduling-rules/)
+- [Flux post-build variable substitution](https://fluxcd.io/flux/components/kustomize/kustomizations/#post-build-variable-substitution)

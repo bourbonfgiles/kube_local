@@ -1,29 +1,18 @@
 # 2. Flux
 
-> You end up with: Flux syncing this repo, the lesson 1 Gateway and podinfo
-> coming from Git, and, last, Cilium itself managed by Flux.
-
 Run everything from the repo root; every path is relative to it:
 
-```sh
+```bash
 cd ~/repos/personal/kube_local
 ```
 
-## What it is
+## What we're building
 
-Flux is a set of controllers that make the cluster match a Git repository.
-You never run `kubectl apply` against the cluster; you push, and Flux pulls.
-Each controller does one job and talks to the others through custom
-resources:
+Flux syncing this repo: the lesson 1 Gateway and podinfo coming from Git,
+and, last, Cilium itself managed by Flux.
 
-| Controller | Watches | Does |
-| --- | --- | --- |
-| source-controller | `GitRepository`, `OCIRepository`, `HelmRepository` | Fetches a repo or chart on an interval and stores it as an artifact inside the cluster |
-| kustomize-controller | `Kustomization` | Applies every manifest under a path in an artifact, deletes what was removed (`prune`), reports health |
-| helm-controller | `HelmRelease` | Installs and upgrades a chart with given values, the way `helm upgrade --install` would |
-| notification-controller | `Provider`, `Alert`, `Receiver` | Sends events out (Slack, Discord), takes webhooks in |
-| image-reflector-controller | `ImageRepository`, `ImagePolicy` | Scans a registry's tags and picks one (lesson 9) |
-| image-automation-controller | `ImageUpdateAutomation` | Commits the picked tag back to Git (lesson 9) |
+**Why:** from here on, Git is the only way into the cluster. You push, Flux
+pulls and applies, and every change has a commit behind it.
 
 ```mermaid
 flowchart LR
@@ -36,50 +25,167 @@ flowchart LR
   hc -->|"install/upgrade"| rel["podinfo Deployment, Service"]
 ```
 
-Everything runs on a loop: every `interval`, each object is reconciled again.
-That's what makes drift correct itself.
+## 1. Concepts
+
+### Controllers
+
+Flux is a set of controllers that make the cluster match a Git repository.
+Each does one job and talks to the others through custom resources:
+
+| Controller | Kinds | Does |
+| --- | --- | --- |
+| source-controller | `GitRepository`, `OCIRepository`, `HelmRepository` | Fetches a repo or chart on an interval and stores it as an artifact inside the cluster |
+| kustomize-controller | `Kustomization` | Applies every manifest under a path in an artifact, deletes what was removed (`prune`), reports health |
+| helm-controller | `HelmRelease` | Installs and upgrades a chart with given values, the way `helm upgrade --install` would |
+| notification-controller | `Provider`, `Alert`, `Receiver` | Sends events out (Slack, Discord), takes webhooks in |
+| image-reflector-controller | `ImageRepository`, `ImagePolicy` | Scans a registry's tags and picks one ([lesson 9](09-image-promotion.md)) |
+| image-automation-controller | `ImageUpdateAutomation` | Commits the picked tag back to Git ([lesson 9](09-image-promotion.md)) |
+
+Everything runs on a loop: every `spec.interval`, each object is reconciled
+again. That's what makes drift correct itself.
 
 > [!NOTE]
 > A Flux `Kustomization` is Flux's sync object: "apply this path". It isn't
-> Kustomize, and nothing in this repo needs a `kustomization.yaml`. Flux
-> generates one internally when a path doesn't have one.
+> Kustomize, and nothing in this repo needs a `kustomization.yaml`:
+> kustomize-controller generates one internally when a path has none.
 
-## On EKS
+### Repo layout
 
-The same. You install Flux with `flux bootstrap` exactly as here; it isn't an
-EKS add-on. The difference is credentials: on EKS the source and image
-controllers would use IAM roles for ECR and KMS instead of tokens and keys.
+Bootstrap writes only `clusters/dev/flux-system/`. Every other file is yours.
+`<component>` stands for each chart added in later lessons:
 
-## Requirements
+**Example only: the pattern, nothing to create here**
+```text
+clusters/dev/
+  flux-system/                 Written by bootstrap. Don't edit.
+  infrastructure.yaml          Kustomizations infra-base, infra-dev (and later infra-dev-config)
+  apps.yaml                    Kustomizations apps-base, apps-dev
+infrastructure/
+  base/<component>/            What every cluster gets
+    namespace.yaml
+    source.yaml                HelmRepository or OCIRepository
+    release.yaml               HelmRelease
+    values.yaml                ConfigMap <component>-values-base
+    route.yaml                 HTTPRoute, hostname <component>.${CLUSTER_DOMAIN}
+  dev/<component>/             Only what differs on this cluster, named after clusters/dev
+    values.yaml                ConfigMap <component>-values-dev
+  dev-config/<component>/      Objects only this cluster has, whose CRDs come from a chart (lesson 4)
+apps/
+  base/<app>/, dev/<app>/      The same split for applications
+```
 
-**In the cluster**: the platform, with nothing left from lesson 1.
+`base/` is not EKS and not k3d: it's every cluster. The overlay is named
+after the folder under `clusters/`, as in Flux's own example repo. An EKS
+cluster would get `clusters/eks/` pointing at the same `base/` folders plus
+`infrastructure/eks/` and `apps/eks/`. Nothing in `base/` changes.
+
+| Put the file in | When |
+| --- | --- |
+| `base/` | Every cluster has the object, even when one field differs: make that field a variable |
+| `dev/` | The object itself is specific to this cluster: the mkcert CA issuer, the KWOK build of Karpenter, the k3d registry |
+
+### Layers
+
+Kustomization `flux-system` applies `clusters/dev/`, which holds one
+Kustomization per layer. Each points at a folder and can wait for another
+with `spec.dependsOn`:
+
+```mermaid
+flowchart LR
+  fs["flux-system<br/>./clusters/dev"] --> ib["infra-base<br/>./infrastructure/base"]
+  ib --> il["infra-dev<br/>./infrastructure/dev"]
+  ib --> ab["apps-base<br/>./apps/base"]
+  ab --> al["apps-dev<br/>./apps/dev"]
+```
+
+Add each layer when its folder has its first file: kustomize-controller
+can't apply a path that isn't in Git.
+
+### Cluster variables
+
+The base layers set variables in `spec.postBuild.substitute`, and
+kustomize-controller replaces `${CLUSTER_NAME}` and `${CLUSTER_DOMAIN}` in
+every file under their path before applying it:
+
+**Example only: the block both base layers carry**
+```yaml
+  postBuild:
+    substitute:
+      CLUSTER_NAME: dev
+      CLUSTER_DOMAIN: kube.internal
+```
+
+| Variable | Used for | On EKS |
+| --- | --- | --- |
+| `CLUSTER_NAME` | The overlay ConfigMap a base HelmRelease reads: `podinfo-values-${CLUSTER_NAME}` | `eks`, so it reads `podinfo-values-eks` |
+| `CLUSTER_DOMAIN` | Hostnames on routes, the Gateway and Canaries: `podinfo.${CLUSTER_DOMAIN}` | Your real domain |
+| `CLUSTER_ISSUER` | Added in [lesson 4](04-cert-manager.md) on `infra-base`: the cert-manager issuer the Gateway names | An ACME issuer |
+
+> [!WARNING]
+> An unset variable becomes an empty string, not an error: a typo gives
+> `podinfo.` as a hostname. Only `${...}` is substituted; write `$${...}` to
+> keep one literally. A bare `$`, such as `$imagepolicy`, is left alone.
+
+### Chart values
+
+By hand, values are files and a later `-f` wins:
+
+**Example only: don't run it**
+```bash
+helm upgrade --install podinfo ... -f values-base.yaml -f values-dev.yaml
+```
+
+A HelmRelease can't read a values file from Git, so each file's contents go
+into a ConfigMap under the key `values.yaml`, and the HelmRelease lists them
+in `spec.valuesFrom` in the same order:
+
+| By hand | With Flux |
+| --- | --- |
+| `-f values-base.yaml` | ConfigMap `podinfo-values-base` in `apps/base/podinfo/values.yaml` |
+| `-f values-dev.yaml` | ConfigMap `podinfo-values-dev` in `apps/dev/podinfo/values.yaml`, listed in base as `podinfo-values-${CLUSTER_NAME}` |
+| `--set image.tag=...` | HelmRelease `spec.values`, merged last, so it wins over every ConfigMap |
+
+- The ConfigMaps must be in the HelmRelease's namespace.
+- The label `reconcile.fluxcd.io/watch: Enabled` makes helm-controller
+  upgrade as soon as a ConfigMap changes, instead of at the next `interval`.
+
+## 2. On EKS
+
+The same. Flux is installed with `flux bootstrap` exactly as here; it isn't
+an EKS add-on. The difference is credentials: on EKS, source-controller and
+image-reflector-controller would use IAM roles for ECR and KMS instead of
+tokens and keys.
+
+## 3. Prerequisites
+
+**In the cluster:** the platform from `bootstrap.sh`, with nothing left from
+lesson 1.
+
+```bash
+flux --context k3d-dev check --pre
+```
 
 **On your machine**
 
 | Tool | Why |
 | --- | --- |
 | `flux` | Install, bootstrap, and everything kubectl can't do |
-| `kubectl`, `helm`, `git` | As usual |
+| `kubectl`, `helm`, `git`, `jq` | As usual |
 | `sofka` or `k9s` | [Lesson 0](00-tools.md) |
-| A GitHub fine-grained token | Only for bootstrap; [made just before it](#a-token-for-bootstrap) and not kept |
+| A GitHub fine-grained token | Only for bootstrap; made in step 5.1 and not kept |
+| `~/repos/personal/scratch/01/gateway.yaml` | Kept from [lesson 1](01-cilium.md) |
 
-Check the cluster is ready for Flux:
-
-```sh
-flux --context k3d-dev check --pre
-```
-
-## By hand, for comparison
+## 4. By hand, for comparison
 
 > [!NOTE]
-> Read this, don't run it. It's what Flux looks like without Git, so you can
-> see what bootstrap adds.
+> Read this, don't run it. It's Flux without Git, to show what bootstrap
+> adds.
 
-Flux's objects work without Git: install the controllers, then apply a source
-and a HelmRelease yourself.
+Flux's objects work without Git: install the controllers, then apply a
+source and a HelmRelease yourself.
 
 **Example only: don't run it**
-```sh
+```bash
 flux --context k3d-dev install
 kubectl --context k3d-dev apply -f podinfo.yaml
 ```
@@ -121,20 +227,30 @@ spec:
 ```
 
 helm-controller installs and upgrades the chart, but every change is another
-`kubectl apply` from someone's laptop, and nothing records it. The rest of this
-lesson makes Git the only way in: you push, Flux applies.
+`kubectl apply` from someone's laptop, and nothing records it. The rest of
+this lesson makes Git the only way in.
 
-## Install with Flux
+## 5. Configure
 
-Bootstrap installs the controllers, commits them to this repo, and points them
-at it, so Flux manages itself from Git.
+| Kind | Name | File |
+| --- | --- | --- |
+| Flux itself, GitRepository, Kustomization | `flux-system` | `clusters/dev/flux-system/`, written by bootstrap |
+| Kustomizations | `infra-base`, `infra-dev` | `clusters/dev/infrastructure.yaml` |
+| Kustomizations | `apps-base`, `apps-dev` | `clusters/dev/apps.yaml` |
+| Namespace, Gateway | `gateway`, `web` | `infrastructure/base/gateway/gateway.yaml` |
+| Namespace, OCIRepository, HelmRelease, ConfigMap, HTTPRoute | `podinfo` | `apps/base/podinfo/` |
+| ConfigMap | `podinfo-values-dev` | `apps/dev/podinfo/values.yaml` |
+| HelmRepository, HelmRelease, ConfigMap | `cilium` in `kube-system` | `infrastructure/base/cilium/` |
+| ConfigMap | `cilium-values-dev` | `infrastructure/dev/cilium/values.yaml` |
 
-### A token for bootstrap
+### 5.1 A token for bootstrap
 
-Bootstrap uses a GitHub token once: to add a deploy key to the repo and push
-its first commit. From then on Flux uses the deploy key, which it keeps in
-Secret `flux-system/flux-system`. The token isn't stored anywhere, so make a
-short-lived one now and let it expire.
+**Problem:** bootstrap must add a deploy key to the repo and push its first
+commit, which needs GitHub API access once.
+
+**Change:** a short-lived fine-grained token. From then on Flux uses the
+deploy key, kept in Secret `flux-system/flux-system`; the token isn't stored
+anywhere.
 
 On GitHub: **Settings → Developer settings → Personal access tokens →
 Fine-grained tokens → Generate new token**.
@@ -149,18 +265,18 @@ Fine-grained tokens → Generate new token**.
 | Contents | Read and write: pushes `clusters/dev/flux-system/` |
 | Metadata | Read-only (GitHub adds it) |
 
-Copy the token. Read it into the shell without echoing it or leaving it in
-your history:
+Read it into the shell without echoing it or leaving it in history:
 
-```sh
+```bash
 read -rs 'GITHUB_TOKEN?GitHub token: ' && export GITHUB_TOKEN
 ```
 
-You need a new one only if you bootstrap again, for example on a new cluster.
+### 5.2 Bootstrap
 
-### Bootstrap
+**Change:** bootstrap installs the controllers, commits them to this repo,
+and points them at it, so Flux manages itself from Git.
 
-```sh
+```bash
 flux bootstrap github --context k3d-dev \
   --owner bourbonfgiles --repository kube_local --personal --private=false \
   --branch master --path clusters/dev \
@@ -170,13 +286,13 @@ flux bootstrap github --context k3d-dev \
 
 | Flag | Why |
 | --- | --- |
-| `--path clusters/dev` | Flux applies everything under this folder. It's the entry point. Relative to the repo root, not a local path. |
+| `--path clusters/dev` | Kustomization `flux-system` applies everything under this folder. It's the entry point. Relative to the repo root. |
 | `--components-extra ...` | The image controllers for lesson 9. Adding them later means bootstrapping again, until lesson 6 makes them a list in Git. |
 | `--read-write-key` | The deploy key can push, also for lesson 9. A read-only key isn't upgraded in place. |
 
 Then drop the token and fetch bootstrap's commit:
 
-```sh
+```bash
 unset GITHUB_TOKEN
 git pull
 kubectl --context k3d-dev -n flux-system get secret flux-system
@@ -185,338 +301,236 @@ kubectl --context k3d-dev -n flux-system get secret flux-system
 The Secret is the deploy key; the same key shows under the repo's
 **Settings → Deploy keys**. Bootstrap committed `clusters/dev/flux-system/`:
 
-- `gotk-components.yaml`: Flux itself.
-- `gotk-sync.yaml`: a `GitRepository` for this repo and a `Kustomization`
-  named `flux-system` that applies `./clusters/dev`.
+| File | Holds |
+| --- | --- |
+| `gotk-components.yaml` | Flux's controllers and CRDs |
+| `gotk-sync.yaml` | GitRepository `flux-system` for this repo, and Kustomization `flux-system` applying `./clusters/dev` |
 
-## How this repo is laid out
+### 5.3 The Gateway, from Git
 
-> [!IMPORTANT]
-> Bootstrap only wrote `clusters/dev/flux-system/`. You write every
-> other file yourself, at the full paths given. The next three parts explain the layout;
-> [Write the files](#write-the-files) is where you create them.
+**Problem:** lesson 1's Gateway was applied by hand.
 
-Once Flux is in, everything you add goes in one of these places. `<component>`
-stands for each chart you add in later lessons:
+**Change:** copy it into `infrastructure/base/gateway/` and add the first
+layer. Nothing but Kustomization files goes under `clusters/dev/`:
+`flux-system` applies that folder directly, so anything else there skips the
+layers.
 
-**Example only: the pattern, nothing to create here**
+```bash
+mkdir -p infrastructure/base/gateway
+cp ~/repos/personal/scratch/01/gateway.yaml infrastructure/base/gateway/
 ```
 
-  clusters/dev/
-    flux-system/                 Written by bootstrap. Don't edit.
-    infrastructure.yaml          Kustomizations infra-base, infra-dev (and later infra-dev-config)
-    apps.yaml                    Kustomizations apps-base, apps-dev
-  infrastructure/
-    base/<component>/            What every cluster gets
-      namespace.yaml
-      source.yaml                HelmRepository or OCIRepository
-      release.yaml               HelmRelease
-      values.yaml                ConfigMap <component>-values-base
-      route.yaml                 HTTPRoute, hostname <component>.${CLUSTER_DOMAIN}
-    dev/<component>/             Only what differs on this cluster, named after clusters/dev
-      values.yaml                ConfigMap <component>-values-dev
-    dev-config/<component>/      Objects only this cluster has, whose CRDs come from a chart (lesson 4)
-  apps/
-    base/<app>/, dev/<app>/      The same split for applications
-```
-
-`base/` is not EKS and not k3d: it's every cluster. The overlay is named after
-the folder under `clusters/`, as in Flux's own example repo. An EKS cluster
-would get `clusters/eks/` pointing at the same
-`base/` folders plus `infrastructure/eks/` and
-`apps/eks/`. Nothing in `base/` changes.
-
-Put a file in `base/` if every cluster has the object, even when one field
-differs; make that field a variable. Put it in `dev/` only if the object
-itself is specific to this cluster: the mkcert CA issuer, the KWOK build of
-Karpenter, the k3d registry.
-
-### Layers
-
-`flux-system` applies `clusters/dev/`, which holds one Kustomization per
-layer. Each points at a folder and can wait for another with `dependsOn`:
-
-```mermaid
-flowchart LR
-  fs["flux-system<br/>./clusters/dev"] --> ib["infra-base<br/>./infrastructure/base"]
-  ib --> il["infra-dev<br/>./infrastructure/dev"]
-  ib --> ab["apps-base<br/>./apps/base"]
-  ab --> al["apps-dev<br/>./apps/dev"]
-```
-
-`apps-base` waits on `infra-base`, `apps-dev` on `apps-base`, and
-`infra-dev` on `infra-base`. Add each one when its folder has its first
-file: Flux can't apply a path that isn't in Git.
-
-### Cluster variables
-
-The base layers set two variables, and Flux replaces `${CLUSTER_NAME}` and
-`${CLUSTER_DOMAIN}` in every file under their path before applying it:
-
-**Example only: the block both base layers carry**
+**Write `clusters/dev/infrastructure.yaml`**
 ```yaml
+# clusters/dev/infrastructure.yaml
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-base
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./infrastructure/base
+  prune: true
   postBuild:
     substitute:
       CLUSTER_NAME: dev
       CLUSTER_DOMAIN: kube.internal
 ```
 
-| Variable | Used for | On EKS |
-| --- | --- | --- |
-| `CLUSTER_NAME` | The overlay ConfigMap a base HelmRelease reads: `podinfo-values-${CLUSTER_NAME}` | `eks`, so it reads `podinfo-values-eks` |
-| `CLUSTER_DOMAIN` | Hostnames on routes, the Gateway and Canaries: `podinfo.${CLUSTER_DOMAIN}` | Your real domain |
-| `CLUSTER_ISSUER` | Added in [lesson 4](04-cert-manager.md) on `infra-base`: the cert-manager issuer the Gateway names | An ACME issuer |
+| Field | Why |
+| --- | --- |
+| `spec.retryInterval` | A failed apply retries after 1m instead of waiting the full `interval` |
+| `spec.prune` | Objects removed from Git are deleted from the cluster |
+| `spec.postBuild.substitute` | The [cluster variables](#cluster-variables) |
 
-> [!WARNING]
-> An unset variable becomes an empty string, not an error: a typo gives you
-> `podinfo.` as a hostname. Only `${...}` is substituted; write `$${...}` to
-> keep one literally. A bare `$`, such as `$imagepolicy`, is left alone.
-
-### Chart values
-
-By hand, values are files and a later `-f` wins:
-
-**Example only: don't run it**
-```sh
-helm upgrade --install podinfo ... -f values-base.yaml -f values-dev.yaml
+```bash
+git add clusters/dev/infrastructure.yaml infrastructure/
+git commit -m "Add infra-base with the Gateway"
+git push
+flux --context k3d-dev reconcile kustomization flux-system --with-source
+kubectl --context k3d-dev get kustomizations,gateways -A
 ```
 
-Flux can't read a values file from Git, so each file's contents go into a
-ConfigMap under the key `values.yaml`, and the HelmRelease lists them in the
-same order:
+Expected: Kustomization `infra-base` Ready, and Gateway `web` back, from Git.
 
-| By hand | With Flux |
-| --- | --- |
-| `-f values-base.yaml` | ConfigMap `podinfo-values-base` in `apps/base/podinfo/values.yaml` |
-| `-f values-dev.yaml` | ConfigMap `podinfo-values-dev` in `apps/dev/podinfo/values.yaml`, listed in base as `podinfo-values-${CLUSTER_NAME}` |
-| `--set image.tag=...` | `spec.values` on the HelmRelease. Overrides every ConfigMap. |
+sofka / k9s: `:kustomizations all`, then `:gateways all`.
 
-- The ConfigMaps must be in the HelmRelease's namespace.
-- The watch label makes Flux upgrade as soon as a ConfigMap changes, instead
-  of at the next `interval`.
-- The route is in base: every cluster routes podinfo. Only its hostname
-  differs, and that's `${CLUSTER_DOMAIN}`.
+### 5.4 podinfo
 
-### Write the files
+**Change:** six files: base gets the namespace, chart source, HelmRelease,
+shared values and route; dev gets only its message.
 
-Everything below goes at the repo's top level, next
-to `clusters/`. Nothing but the Kustomization files goes under `clusters/dev/`:
-`flux-system` applies that folder directly, so anything else there skips the
-layers.
+```bash
+mkdir -p apps/base/podinfo apps/dev/podinfo
+```
 
-1. Create the infrastructure folder and copy the Gateway from lesson 1:
-   ```sh
-   mkdir -p infrastructure/base/gateway
-   cp ~/repos/personal/scratch/01/gateway.yaml infrastructure/base/gateway/
-   ```
-2. Create the first layer:
+**Write `apps/base/podinfo/namespace.yaml`**
+```yaml
+# apps/base/podinfo/namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: podinfo
+```
 
-   **Write `clusters/dev/infrastructure.yaml`**
-   ```yaml
-   # clusters/dev/infrastructure.yaml
-   apiVersion: kustomize.toolkit.fluxcd.io/v1
-   kind: Kustomization
-   metadata:
-     name: infra-base
-     namespace: flux-system
-   spec:
-     interval: 10m
-     retryInterval: 1m
-     sourceRef:
-       kind: GitRepository
-       name: flux-system
-     path: ./infrastructure/base
-     prune: true
-     postBuild:
-       substitute:
-         CLUSTER_NAME: dev
-         CLUSTER_DOMAIN: kube.internal
-   ```
+**Write `apps/base/podinfo/source.yaml`**
+```yaml
+# apps/base/podinfo/source.yaml
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: podinfo
+  namespace: podinfo
+spec:
+  interval: 1h
+  url: oci://ghcr.io/stefanprodan/charts/podinfo
+  ref:
+    tag: 6.7.1
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+```
 
-3. Commit, push, and reconcile rather than waiting a minute:
-   ```sh
-   git add clusters/dev/infrastructure.yaml infrastructure/
-   git commit -m "Add infra-base with the Gateway"
-   git push
-   flux --context k3d-dev reconcile kustomization flux-system --with-source
-   ```
-4. `kubectl --context k3d-dev get kustomizations,gateways -A`: the Gateway is
-   back, from Git. sofka / k9s: `:kustomizations all`, then `:gateways all`.
-5. Create the podinfo folders:
-   ```sh
-   mkdir -p apps/base/podinfo apps/dev/podinfo
-   ```
-6. Create podinfo's six files:
+**Write `apps/base/podinfo/release.yaml`**
+```yaml
+# apps/base/podinfo/release.yaml
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: podinfo
+  namespace: podinfo
+spec:
+  interval: 10m
+  chartRef:
+    kind: OCIRepository
+    name: podinfo
+  valuesFrom:
+    - kind: ConfigMap
+      name: podinfo-values-base
+    - kind: ConfigMap
+      name: podinfo-values-${CLUSTER_NAME}
+```
 
-   **Write `apps/base/podinfo/namespace.yaml`**
-   ```yaml
-   # apps/base/podinfo/namespace.yaml
-   apiVersion: v1
-   kind: Namespace
-   metadata:
-     name: podinfo
-   ```
+**Write `apps/base/podinfo/values.yaml`**
+```yaml
+# apps/base/podinfo/values.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: podinfo-values-base
+  namespace: podinfo
+  labels:
+    reconcile.fluxcd.io/watch: Enabled
+data:
+  values.yaml: |
+    replicaCount: 2
+```
 
-   **Write `apps/base/podinfo/source.yaml`**
-   ```yaml
-   # apps/base/podinfo/source.yaml
-   apiVersion: source.toolkit.fluxcd.io/v1
-   kind: OCIRepository
-   metadata:
-     name: podinfo
-     namespace: podinfo
-   spec:
-     interval: 1h
-     url: oci://ghcr.io/stefanprodan/charts/podinfo
-     ref:
-       tag: 6.7.1
-     layerSelector:
-       mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
-       operation: copy
-   ```
+**Write `apps/base/podinfo/route.yaml`**
+```yaml
+# apps/base/podinfo/route.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: podinfo
+  namespace: podinfo
+spec:
+  parentRefs:
+    - name: web
+      namespace: gateway
+  hostnames: ["podinfo.${CLUSTER_DOMAIN}"]
+  rules:
+    - backendRefs:
+        - name: podinfo
+          port: 9898
+```
 
-   **Write `apps/base/podinfo/release.yaml`**
-   ```yaml
-   # apps/base/podinfo/release.yaml
-   apiVersion: helm.toolkit.fluxcd.io/v2
-   kind: HelmRelease
-   metadata:
-     name: podinfo
-     namespace: podinfo
-   spec:
-     interval: 10m
-     chartRef:
-       kind: OCIRepository
-       name: podinfo
-     valuesFrom:
-       - kind: ConfigMap
-         name: podinfo-values-base
-       - kind: ConfigMap
-         name: podinfo-values-${CLUSTER_NAME}
-   ```
+**Write `apps/dev/podinfo/values.yaml`**
+```yaml
+# apps/dev/podinfo/values.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: podinfo-values-dev
+  namespace: podinfo
+  labels:
+    reconcile.fluxcd.io/watch: Enabled
+data:
+  values.yaml: |
+    ui:
+      message: k3d
+```
 
-   **Write `apps/base/podinfo/values.yaml`**
-   ```yaml
-   # apps/base/podinfo/values.yaml
-   apiVersion: v1
-   kind: ConfigMap
-   metadata:
-     name: podinfo-values-base
-     namespace: podinfo
-     labels:
-       reconcile.fluxcd.io/watch: Enabled
-   data:
-     values.yaml: |
-       replicaCount: 2
-   ```
+The HTTPRoute is in base: every cluster routes podinfo, and only its
+hostname differs, through `${CLUSTER_DOMAIN}`.
 
-   **Write `apps/base/podinfo/route.yaml`**
-   ```yaml
-   # apps/base/podinfo/route.yaml
-   apiVersion: gateway.networking.k8s.io/v1
-   kind: HTTPRoute
-   metadata:
-     name: podinfo
-     namespace: podinfo
-   spec:
-     parentRefs:
-       - name: web
-         namespace: gateway
-     hostnames: ["podinfo.${CLUSTER_DOMAIN}"]
-     rules:
-       - backendRefs:
-           - name: podinfo
-             port: 9898
-   ```
+### 5.5 The apps layers
 
-   **Write `apps/dev/podinfo/values.yaml`**
-   ```yaml
-   # apps/dev/podinfo/values.yaml
-   apiVersion: v1
-   kind: ConfigMap
-   metadata:
-     name: podinfo-values-dev
-     namespace: podinfo
-     labels:
-       reconcile.fluxcd.io/watch: Enabled
-   data:
-     values.yaml: |
-       ui:
-         message: k3d
-   ```
+**Change:** Kustomizations `apps-base` and `apps-dev`. `apps-base` waits on
+`infra-base` (it needs the Gateway); `apps-dev` waits on `apps-base` (it
+needs the namespace).
 
-7. Create the apps layers:
+**Write `clusters/dev/apps.yaml`**
+```yaml
+# clusters/dev/apps.yaml
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: apps-base
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  dependsOn:
+    - name: infra-base
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./apps/base
+  prune: true
+  postBuild:
+    substitute:
+      CLUSTER_NAME: dev
+      CLUSTER_DOMAIN: kube.internal
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: apps-dev
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  dependsOn:
+    - name: apps-base
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./apps/dev
+  prune: true
+```
 
-   **Write `clusters/dev/apps.yaml`**
-   ```yaml
-   # clusters/dev/apps.yaml
-   apiVersion: kustomize.toolkit.fluxcd.io/v1
-   kind: Kustomization
-   metadata:
-     name: apps-base
-     namespace: flux-system
-   spec:
-     interval: 10m
-     retryInterval: 1m
-     dependsOn:
-       - name: infra-base
-     sourceRef:
-       kind: GitRepository
-       name: flux-system
-     path: ./apps/base
-     prune: true
-     postBuild:
-       substitute:
-         CLUSTER_NAME: dev
-         CLUSTER_DOMAIN: kube.internal
-   ---
-   apiVersion: kustomize.toolkit.fluxcd.io/v1
-   kind: Kustomization
-   metadata:
-     name: apps-dev
-     namespace: flux-system
-   spec:
-     interval: 10m
-     retryInterval: 1m
-     dependsOn:
-       - name: apps-base
-     sourceRef:
-       kind: GitRepository
-       name: flux-system
-     path: ./apps/dev
-     prune: true
-   ```
+### 5.6 Cilium under Flux
 
-8. Commit, push, reconcile, then ask podinfo for its message:
-   ```sh
-   git add clusters/dev/apps.yaml apps/
-   git commit -m "Add podinfo"
-   git push
-   flux --context k3d-dev reconcile kustomization flux-system --with-source
-   kubectl --context k3d-dev wait kustomization/apps-dev -n flux-system --for=condition=Ready --timeout=5m
-   curl -s -H 'Host: podinfo.kube.internal' http://10.89.0.200/ | jq .message
-   ```
-   The message is `k3d`, from the dev ConfigMap; the route came from base
-   with `podinfo.kube.internal` substituted in. sofka / k9s:
-   `:helmreleases all`.
+**Problem:** the Gateway in Git names `gatewayClassName: cilium`, but Cilium
+itself was installed by `bootstrap.sh` with `helm`. A repo that holds the
+Gateway but not Cilium can't rebuild a working cluster, and later lessons
+change Cilium's values through Git (Hubble metrics in lesson 7).
 
-### Hand Cilium to Flux
-
-The Gateway you just put in Git names `gatewayClassName: cilium`: Cilium is
-the CNI and the Gateway API implementation every route goes through. A repo
-that holds the Gateway but not Cilium can't rebuild a working cluster, and
-later lessons change Cilium's values through Git (Hubble metrics in lesson 7).
-So Cilium goes in Git now, before the lessons that build on it.
-
-`bootstrap.sh` installed Cilium with `helm`. A HelmRelease with the same
-release name and namespace upgrades that release instead of installing a
-second one, so Cilium's chart version and values come from Git from then on.
+**Change:** a HelmRelease with the same release name and namespace. It
+upgrades the existing `cilium` release instead of installing a second one,
+so Cilium's chart version and values come from Git from then on.
 
 | File | Contents |
 | --- | --- |
-| `clusters/dev/infrastructure.yaml` | Add Kustomization `infra-dev` |
-| `infrastructure/base/cilium/source.yaml` | HelmRepository `cilium` in `kube-system`, `url: https://helm.cilium.io` |
-| `infrastructure/base/cilium/release.yaml` | HelmRelease `cilium` in `kube-system`, `chart.spec.version: 1.20.3`, `valuesFrom` `cilium-values-base`, then `cilium-values-${CLUSTER_NAME}` |
+| `clusters/dev/infrastructure.yaml` | Adds Kustomization `infra-dev` |
+| `infrastructure/base/cilium/source.yaml` | HelmRepository `cilium` in `kube-system` |
+| `infrastructure/base/cilium/release.yaml` | HelmRelease `cilium` in `kube-system`, chart `1.20.3` |
 | `infrastructure/base/cilium/values.yaml` | ConfigMap `cilium-values-base`: settings you'd also use on EKS |
 | `infrastructure/dev/cilium/values.yaml` | ConfigMap `cilium-values-dev`: k3d-only settings, plus `k8sServiceHost` |
 
@@ -689,35 +703,54 @@ data:
       mode: kubernetes
 ```
 
-The ConfigMaps hold what `bootstrap.sh` installed. `k8sServiceHost` is
-written out because `bootstrap.sh` passes it with `--set` and Flux can't.
+The ConfigMaps hold what `bootstrap.sh` installed. `bootstrap.sh` passes
+`k8sServiceHost` with `--set`; under Flux every value comes from the
+HelmRelease, so it's written out in the dev ConfigMap.
 
-1. Compare what's installed with what you're about to commit. The two
-   ConfigMaps merged must give exactly this:
-   ```sh
-   helm --kube-context k3d-dev get values cilium -n kube-system
-   ```
-2. Commit, push and reconcile:
-   ```sh
-   git add clusters/dev/infrastructure.yaml infrastructure/
-   git commit -m "Cilium under Flux"
-   git push
-   flux --context k3d-dev reconcile kustomization flux-system --with-source
-   kubectl --context k3d-dev get helmreleases -n kube-system -w
-   ```
-   `cilium` upgrades to the same values, and
-   `helm --kube-context k3d-dev history cilium -n kube-system` shows a new
-   revision. sofka / k9s: `:helmreleases kube-system`
-3. From now on the ConfigMaps are the truth. `bootstrap.sh` reads them, and
-   the chart version from `release.yaml`, so a fresh cluster starts with what
-   Flux would install. Nothing else holds Cilium's values.
+From now on these ConfigMaps are the only copy of Cilium's values.
+`bootstrap.sh` reads them, and the chart version from `release.yaml`, so a
+fresh cluster starts with what helm-controller would install.
+
+## 6. Deploy
+
+### 6.1 podinfo
+
+```bash
+git add clusters/dev/apps.yaml apps/
+git commit -m "Add podinfo"
+git push
+flux --context k3d-dev reconcile kustomization flux-system --with-source
+kubectl --context k3d-dev wait kustomization/apps-dev -n flux-system --for=condition=Ready --timeout=5m
+```
+
+`reconcile ... --with-source` fetches Git now instead of at the next 1m poll;
+`wait` blocks until the last layer is Ready.
+
+### 6.2 Cilium
+
+First compare what's installed with what you're about to commit. The two
+ConfigMaps merged must give exactly this:
+
+```bash
+helm --kube-context k3d-dev get values cilium -n kube-system
+```
+
+Then:
+
+```bash
+git add clusters/dev/infrastructure.yaml infrastructure/
+git commit -m "Cilium under Flux"
+git push
+flux --context k3d-dev reconcile kustomization flux-system --with-source
+kubectl --context k3d-dev get helmreleases -n kube-system -w
+```
 
 > [!WARNING]
 > Wrong Cilium values take the cluster network down, and with it Flux's
 > ability to fix them. `bootstrap.sh` installs the values in your clone, so
 > fix Git first. If the bad change is your last commit:
 >
-> ```sh
+> ```bash
 > flux --context k3d-dev suspend helmrelease cilium -n kube-system
 > git revert --no-edit HEAD
 > overlays/local/bootstrap.sh
@@ -726,30 +759,62 @@ written out because `bootstrap.sh` passes it with `--set` and Flux can't.
 >
 > Then hand Cilium back to Flux:
 >
-> ```sh
+> ```bash
 > flux --context k3d-dev resume helmrelease cilium -n kube-system
 > kubectl --context k3d-dev get helmreleases -n kube-system -w
 > ```
 
-## Iterate
+## 7. Verify
 
-Every change is a commit. New and changed lines sit between `# ── new ──` and
-`# ── end new ──`. Reconciling by hand only skips the 1m poll of Git; Flux
-applies a push on its own.
+```bash
+kubectl --context k3d-dev get kustomizations -n flux-system
+curl -s -H 'Host: podinfo.kube.internal' http://10.89.0.200/ | jq .message
+helm --kube-context k3d-dev history cilium -n kube-system
+```
 
-### 1. Helm drift: Flux doesn't notice by default
+Expected:
 
-The one behaviour that surprises Argo CD users. No file change:
+- Kustomizations `flux-system`, `infra-base`, `infra-dev`, `apps-base` and
+  `apps-dev` all Ready.
+- `"k3d"`: the message from the dev ConfigMap, through the HTTPRoute from
+  base with `podinfo.kube.internal` substituted in.
+- A new `cilium` revision with the same values, made by helm-controller.
 
-```sh
+sofka / k9s: `:helmreleases all`.
+
+### Asking Flux what it did
+
+| Question | Command | sofka / k9s |
+| --- | --- | --- |
+| Where did this object come from? | `flux --context k3d-dev trace -n podinfo deployment podinfo` | sofka `:gitops` on it; k9s `Shift-q` (plugin) |
+| What does a Kustomization own? | `flux --context k3d-dev tree kustomization apps-base` | |
+| What would this push change? | `flux --context k3d-dev diff kustomization apps-base --path apps/base` | |
+| What happened, in order? | `flux --context k3d-dev events -A` | `:events flux-system` |
+| Which Helm revision is live? | `helm --kube-context k3d-dev history podinfo -n podinfo` | sofka `⏎` on the HelmRelease; k9s `:helm` |
+| Why isn't it Ready? | `flux --context k3d-dev get all -A --status-selector ready=false` | sofka `ctrl-z`, then `X` |
+
+## 8. Experiment: Helm drift
+
+The one behaviour that surprises Argo CD users. Later lessons need the
+result, so do both steps.
+
+### 8.1 helm-controller ignores drift by default
+
+No file change:
+
+```bash
 kubectl --context k3d-dev -n podinfo delete service podinfo
 kubectl --context k3d-dev -n podinfo get service podinfo
 ```
 
-It stays gone, and `curl` through the Gateway fails: by default helm-controller
-only checks its own changes.
+Expected: the Service stays gone, and `curl` through the Gateway fails. By
+default helm-controller only checks for changes to the HelmRelease and its
+values, not to the objects the chart installed.
 
-### 2. Turn on drift detection
+### 8.2 Turn on drift detection
+
+**Change:** `spec.driftDetection.mode: enabled`, so helm-controller compares
+the cluster with the release on every reconcile and corrects it.
 
 **Replace `apps/base/podinfo/release.yaml`**
 
@@ -797,7 +862,7 @@ spec:
       name: podinfo-values-${CLUSTER_NAME}
 ```
 
-```sh
+```bash
 git add apps/base/podinfo/release.yaml
 git commit -m "podinfo: drift detection"
 git push
@@ -805,11 +870,10 @@ flux --context k3d-dev reconcile kustomization apps-base --with-source
 kubectl --context k3d-dev -n podinfo get service podinfo
 ```
 
-The Service is back: helm-controller now compares the cluster with the release
-and corrects it. Delete it again, then reconcile the HelmRelease rather than
-wait the 10m interval:
+Expected: the Service is back. Delete it again, then reconcile the
+HelmRelease rather than wait the 10m interval:
 
-```sh
+```bash
 kubectl --context k3d-dev -n podinfo delete service podinfo
 flux --context k3d-dev reconcile helmrelease podinfo -n podinfo
 kubectl --context k3d-dev -n podinfo get service podinfo
@@ -817,38 +881,20 @@ kubectl --context k3d-dev -n podinfo get service podinfo
 
 Drift detection stays on from here; later lessons expect it.
 
-### Asking Flux what it did
+Undo is `git revert`, pushed: each revert is a new Helm revision, not a Helm
+rollback.
 
-| Question | Command | sofka / k9s |
+## 9. Troubleshooting
+
+| Symptom | Cause | Fix |
 | --- | --- | --- |
-| Where did this object come from? | `flux --context k3d-dev trace -n podinfo deployment podinfo` | sofka `:gitops` on it; k9s `Shift-q` (plugin) |
-| What does a Kustomization own? | `flux --context k3d-dev tree kustomization apps-base` | |
-| What would this push change? | `flux --context k3d-dev diff kustomization apps-base --path apps/base` | |
-| What happened, in order? | `flux --context k3d-dev events -A` | `:events flux-system` |
-| Which Helm revision is live? | `helm --kube-context k3d-dev history podinfo -n podinfo` | sofka `⏎` on the HelmRelease; k9s `:helm` |
-| Why isn't it Ready? | `flux --context k3d-dev get all -A --status-selector ready=false` | sofka `ctrl-z`, then `X` |
+| Nothing happens after a commit | The GitRepository reads GitHub, not your checkout | `git push`, then `flux --context k3d-dev reconcile kustomization flux-system --with-source` |
+| A new chart's first install logs `ValuesError: could not resolve ConfigMap chart values reference '<ns>/<name>-values-dev' ... not found` for about 30 seconds | `infra-base` applies the HelmRelease; `infra-dev` applies the dev ConfigMap only once `infra-base` is Ready. helm-controller retries, and upgrades never hit it. | Wait. If it outlasts `infra-dev` going Ready, the dev ConfigMap's file is missing from `infrastructure/dev/<component>/`, or its name doesn't match |
+| A Kustomization fails with `no matches for kind` | It applies an object whose CRD comes from a chart that isn't installed yet. If the chart's dependencies are in the same Kustomization, they wait on each other forever. | Give such objects their own layer ([lesson 4](04-cert-manager.md)) |
+| A hostname comes out as `podinfo.` | A `${...}` variable is unset or mistyped: it becomes an empty string | Check the name against `spec.postBuild.substitute` |
+| `git push` is rejected | Flux committed to `master` (bootstrap now, image automation in lesson 9) | `git pull`, then push |
 
-Undo is `git revert`, pushed: each revert is a
-new Helm revision, not a Helm rollback.
-
-## Where it gets hard
-
-- Flux reads GitHub, not your checkout. Push before expecting anything.
-- A new chart's first install logs `ValuesError: could not resolve ConfigMap
-  chart values reference '<ns>/<name>-values-dev' ... not found` for about
-  30 seconds. `infra-base` applies the HelmRelease, and `infra-dev` applies
-  the dev ConfigMap only once `infra-base` is Ready. helm-controller retries,
-  and upgrades never hit it because both ConfigMaps already exist. If the error
-  outlasts `infra-dev` going Ready, the ConfigMap is missing from
-  `infrastructure/dev/kustomization.yaml`.
-- CRD ordering: a Kustomization that applies an object whose CRD comes from a
-  chart fails until the chart is installed. If something the chart needs is in
-  the same Kustomization, they wait on each other forever. Lesson 4 gives such
-  objects their own layer.
-- Flux commits to the repo (bootstrap now, image automation in lesson 9).
-  `git pull` before you commit.
-
-## Coming from Argo CD
+## 10. Coming from Argo CD
 
 | Argo CD | Flux |
 | --- | --- |
@@ -859,8 +905,8 @@ new Helm revision, not a Helm rollback.
 | Self-heal | Default for manifests, at `interval`; `driftDetection` for HelmReleases |
 | Disable auto-sync | `suspend: true` in Git, or `flux suspend` (itself drift Flux won't revert) |
 | UI diff | `flux diff kustomization` |
-| Argo Rollouts | Flagger (lesson 10) |
-| Argo CD Image Updater | Image automation controllers (lesson 9) |
+| Argo Rollouts | Flagger ([lesson 10](10-flagger.md)) |
+| Argo CD Image Updater | Image automation controllers ([lesson 9](09-image-promotion.md)) |
 
 How they behave differently:
 
@@ -873,9 +919,19 @@ How they behave differently:
 | Health | Built-in health checks per kind | `Ready` conditions; `wait: true` or `healthChecks` on a Kustomization to gate `dependsOn` |
 | Multi-tenancy | Projects | Kustomization `serviceAccountName`, namespaced Flux objects |
 
-## Links
+## 11. Summary
 
-- <https://fluxcd.io/flux/components/>
-- <https://fluxcd.io/flux/installation/bootstrap/github/>
-- <https://fluxcd.io/flux/components/kustomize/kustomizations/>
-- <https://fluxcd.io/flux/components/helm/helmreleases/>
+- source-controller fetches, kustomize-controller applies paths,
+  helm-controller installs charts; all on an interval.
+- `clusters/dev/` holds one Kustomization per layer; `base/` is every
+  cluster, `dev/` only this one; values are ConfigMaps in `valuesFrom`.
+- Cilium, the Gateway and podinfo all come from Git, and HelmRelease drift
+  detection is on.
+- [Lesson 3](03-external-dns.md) makes every route's hostname resolve.
+
+**Further reading**
+
+- [Flux components](https://fluxcd.io/flux/components/)
+- [Bootstrap with GitHub](https://fluxcd.io/flux/installation/bootstrap/github/)
+- [Kustomization reference](https://fluxcd.io/flux/components/kustomize/kustomizations/)
+- [HelmRelease reference](https://fluxcd.io/flux/components/helm/helmreleases/)

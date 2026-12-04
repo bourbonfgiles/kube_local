@@ -8,16 +8,28 @@ never application code.
 
 ## How a lesson is laid out
 
-| Section | What's in it |
-| --- | --- |
-| **What it is** | The product: the problem it solves, how it works, the objects it adds. A diagram where it helps. |
-| **On EKS** | What you'd run there instead, and what changes. |
-| **Requirements** | What must already be in the cluster, and the tools you need on your machine. |
-| **By hand, for comparison** | The `helm` / `kubectl apply` it replaces, marked **Example only**. Read, don't run. |
-| **Install with Flux** | A kind / name / file table, then the files, committed and reconciled. Each check is a kubectl command, then a `sofka / k9s:` line with the keys. |
-| **Iterate** | A table of changes worth knowing: the field, the file, what happens. Each is one commit if you want to try it. Full steps only where something surprises or a later lesson needs it. |
-| **Exercises** | Only the ones worth doing, easy first, hardest last. |
-| **Where it gets hard** | The failure modes, and how they show themselves. |
+Every lesson opens with `cd ~/repos/personal/kube_local`; after that, paths
+and commands are relative to the repo. Then `## What we're building`: the
+outcome, **Why:** it matters, and a diagram. Then numbered sections, any
+left out that add nothing:
+
+| # | Section | What's in it |
+| --- | --- | --- |
+| 1 | **Concepts** | The controllers, kinds and terms the lesson uses, in tables, before they're used. |
+| 2 | **On EKS** | What you'd run there instead, and what changes. |
+| 3 | **Prerequisites** | What must already be in the cluster, with a check, and the tools on your machine, kept apart. |
+| 4 | **By hand, for comparison** | The `helm` / `kubectl apply` it replaces, marked **Example only**. Read, don't run. |
+| 5 | **Configure** | A kind / name / file table, then one step per change: **Problem:**, **Change:**, the file, and a field / why table where fields aren't obvious. |
+| 6 | **Deploy** | Commit, push, reconcile. |
+| 7 | **Verify** | Checks with their expected output: a kubectl command, then a `sofka / k9s:` line with the keys. |
+| 8 | **Experiment** | A change / file / result table, each row one commit if you want to try it. Full steps only where something surprises or a later lesson needs it. |
+| 9 | **Troubleshooting** | A symptom / cause / fix table; limits as alerts. |
+| 10 | **Exercises** | Only the ones worth doing, easy first, hardest last. |
+| 11 | **Coming from Argo CD** | Where there's a comparison. |
+| 12 | **Summary** | A few bullets, the next lesson, and **Further reading**. |
+
+Numbers follow the order, so a lesson that skips a section renumbers the
+rest.
 
 The lessons build one cluster in order: each assumes every lesson before it
 is done, and nothing is optional. The **Uses** column below says which
@@ -52,9 +64,10 @@ come before Flux, by hand. Lesson 2 is Flux itself. Lesson 0 is a reference for 
 
 > [!IMPORTANT]
 > Every command runs in a terminal on your machine, unless its block starts
-> with a comment such as `# in the pod shell`. Every path is written in full,
-> so it doesn't matter where you are. Git commands use
-> `git -C ~/repos/personal/kube_local`.
+> with a comment such as `# in the pod shell`. Lessons 2 onwards run from
+> `~/repos/personal/kube_local`, so `apps/...`, `infrastructure/...` and plain
+> `git` are relative to it. Paths outside the repo are written in full, and a
+> lesson that leaves the repo `cd`s back.
 
 Everything lives side by side in `~/repos/personal`:
 
@@ -123,8 +136,7 @@ end of lesson 10. Everything else you install is kept.
 sets up:
 
 **Example only: the layout**
-```
-~/repos/personal/kube_local/
+```text
   clusters/dev/              Flux's entry point: only Kustomizations, one per layer
   infrastructure/base/       What every cluster gets, routes included; the domain is ${CLUSTER_DOMAIN}
   infrastructure/dev/        Only what differs on this cluster: its values, its own objects
@@ -133,7 +145,7 @@ sets up:
 ```
 
 A chart's values file becomes a ConfigMap that the HelmRelease reads.
-[Lesson 2](02-flux.md#how-this-repo-is-laid-out) explains the layout and
+[Lesson 2](02-flux.md) explains the layout and
 that mapping.
 
 ## Working in sofka and k9s

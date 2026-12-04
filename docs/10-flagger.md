@@ -1,29 +1,19 @@
 # 10. Progressive delivery with Flagger
 
-> You end up with: a new podinfo version taking 10%, then 20%... of traffic
-> through the Gateway, promoted if healthy and rolled back if not. With lesson
-> 8, a mirrored tag becomes a canary release with no hands involved.
-
 Run everything from the repo root; every path is relative to it:
 
-```sh
+```bash
 cd ~/repos/personal/kube_local
 ```
 
-## What it is
+## What we're building
 
-Flagger is a controller from the Flux project. You point a `Canary` at a
-Deployment, and from then on Flagger owns how changes to it reach traffic:
+A new podinfo version taking 10%, then 20%... of traffic through the
+Gateway, promoted if healthy and rolled back if not. With lesson 9, a
+mirrored tag becomes a canary release with no hands involved.
 
-1. On the first run it copies your Deployment to `<name>-primary`, creates
-   Services `<name>`, `<name>-primary` and `<name>-canary`, and an `HTTPRoute`
-   sending everything to primary. Your own Deployment is scaled to zero.
-2. When the pod template changes (a new image tag), Flagger scales your
-   Deployment back up as the canary and shifts route weight to it in steps.
-3. At each step it runs **webhooks** (load tests, smoke tests) and checks
-   **metrics** against thresholds. Too many failures and it rolls back.
-4. At `maxWeight` it copies the canary's spec to primary, sends all traffic
-   there, and scales the canary to zero again.
+**Why:** a bad release reaches a slice of traffic and is rolled back on
+metrics, instead of reaching everyone at once.
 
 ```mermaid
 stateDiagram-v2
@@ -37,6 +27,22 @@ stateDiagram-v2
   Succeeded --> Progressing: next change
 ```
 
+## 1. Concepts
+
+Flagger is a controller from the Flux project. A Canary points at a
+Deployment, and from then on Flagger owns how changes to it reach traffic:
+
+1. On the first run it copies the Deployment to `<name>-primary`, creates
+   Services `<name>`, `<name>-primary` and `<name>-canary`, and an HTTPRoute
+   sending everything to primary. The original Deployment is scaled to zero.
+2. When the pod template changes (a new image tag, a new value), Flagger
+   scales the original Deployment back up as the canary and shifts route
+   weight to it in steps.
+3. At each step it runs **webhooks** (load tests, smoke tests) and checks
+   **metrics** against thresholds. Too many failures and it rolls back.
+4. At `maxWeight` it copies the canary's spec to primary, sends all traffic
+   there, and scales the canary to zero again.
+
 | Kind | Says |
 | --- | --- |
 | `Canary` | Which Deployment, which Gateway and hostname, and the analysis: interval, steps, threshold, webhooks, metrics |
@@ -45,21 +51,25 @@ stateDiagram-v2
 The **loadtester** is a small service from the same chart repository that
 runs `hey` when a webhook calls it, so there's traffic to measure.
 
-## On EKS
+## 2. On EKS
 
 The same, against whatever implements Gateway API there (Cilium, or the AWS
 Load Balancer Controller). Argo Rollouts is the Argo-world equivalent.
 
-## Requirements
+## 3. Prerequisites
 
-**In the cluster**: the Gateway (lesson 2), Prometheus from lesson 7 with
-Hubble's `httpV2` metrics, and podinfo from the local registry with image
-automation (lessons 8 and 9).
+**In the cluster**
 
-**On your machine**: `kubectl`, `helm`, `flux`, `curl`, and `sofka`
+| Needs | From |
+| --- | --- |
+| The HTTPS Gateway | [Lesson 4](04-cert-manager.md) |
+| Prometheus, with Hubble's `httpV2` metrics and `labelsContext` | [Lesson 7](07-monitoring.md) |
+| podinfo from the local registry, with image automation | [Lessons 8](08-registry.md) and [9](09-image-promotion.md) |
+
+**On your machine:** `kubectl`, `helm`, `flux`, `curl`, `jq`, and `sofka`
 or `k9s` ([lesson 0](00-tools.md)).
 
-## By hand, for comparison
+## 4. By hand, for comparison
 
 > [!NOTE]
 > Read this, don't run it. Below, every release is a Git commit and Flagger
@@ -69,7 +79,7 @@ By hand, Flagger and its loadtester are two `helm` commands, and a release is
 a `helm upgrade` you watch yourself:
 
 **Example only: don't run it**
-```sh
+```bash
 helm --kube-context k3d-dev upgrade --install flagger flagger --repo https://flagger.app \
   --version 1.45.0 -n flagger-system --create-namespace -f values.yaml
 helm --kube-context k3d-dev upgrade --install loadtester loadtester --repo https://flagger.app \
@@ -79,26 +89,32 @@ helm --kube-context k3d-dev upgrade podinfo oci://ghcr.io/stefanprodan/charts/po
   -n podinfo --reuse-values --set image.tag=6.7.1
 ```
 
-## Install with Flux
+## 5. Configure and deploy
 
 For the real podinfo, so lesson 9's commits become canaries.
 
-| Kind | Name | File |
-| --- | --- | --- |
-| Namespace | `flagger-system` | `infrastructure/base/flagger/namespace.yaml` |
-| HelmRepository | `flagger` | `infrastructure/base/flagger/source.yaml` |
-| HelmRelease | `flagger` | `infrastructure/base/flagger/release.yaml` |
-| ConfigMap | `flagger-values-base` | `infrastructure/base/flagger/values.yaml` |
-| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: `flagger-system` |
-| HelmRelease | `podinfo/loadtester` | `apps/base/podinfo/loadtester.yaml` |
-| Canary | `podinfo/podinfo` | `apps/base/podinfo/canary.yaml` |
-| HTTPRoute, deleted | `podinfo/podinfo` | `apps/base/podinfo/route.yaml`: Flagger owns the route now |
-| ConfigMap, changed | `podinfo-values-base` | `apps/base/podinfo/values.yaml`: `service.enabled: false` |
-| HelmRelease, changed | `podinfo` | `apps/base/podinfo/release.yaml`: drift detection ignores replicas |
+| Kind | Name | File | Change |
+| --- | --- | --- | --- |
+| Namespace | `flagger-system` | `infrastructure/base/flagger/namespace.yaml` | New |
+| HelmRepository | `flagger` | `infrastructure/base/flagger/source.yaml` | New |
+| HelmRelease | `flagger` | `infrastructure/base/flagger/release.yaml` | New |
+| ConfigMap | `flagger-values-base` | `infrastructure/base/flagger/values.yaml` | New |
+| Alert | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml` | Adds `flagger-system` |
+| HelmRelease | `podinfo/loadtester` | `apps/base/podinfo/loadtester.yaml` | New |
+| Canary | `podinfo/podinfo` | `apps/base/podinfo/canary.yaml` | New |
+| ConfigMap | `podinfo-values-base` | `apps/base/podinfo/values.yaml` | `service.enabled: false` |
+| HelmRelease | `podinfo` | `apps/base/podinfo/release.yaml` | Drift detection ignores replicas |
+| HTTPRoute | `podinfo/podinfo` | `apps/base/podinfo/route.yaml` | Deleted: Flagger owns the route |
 
-### 1. Flagger
+> [!IMPORTANT]
+> Two commits: Flagger first, then podinfo's side. The Canary and
+> MetricTemplate kinds come from Flagger's chart.
 
-```sh
+### 5.1 Flagger
+
+**Change:** the chart, pointed at Gateway API and lesson 7's Prometheus.
+
+```bash
 mkdir -p infrastructure/base/flagger
 ```
 
@@ -163,6 +179,12 @@ data:
       install: false
     metricsServer: http://kube-prometheus-stack-prometheus.monitoring:9090
 ```
+
+| Value | Why |
+| --- | --- |
+| `meshProvider: gatewayapi:v1` | Flagger shifts traffic by writing HTTPRoute weights |
+| `prometheus.install: false` | Lesson 7's Prometheus is used instead of the chart's own |
+| `metricsServer` | Where Flagger runs metric queries |
 
 Its namespace goes in the Alert:
 
@@ -264,10 +286,9 @@ spec:
     # ── end new ──
 ```
 
-Push it first and wait for `Ready`: the Canary and MetricTemplate kinds come
-from its chart.
+Commit it and wait for Ready:
 
-```sh
+```bash
 git pull
 git add infrastructure/
 git commit -m "Flagger with Flux"
@@ -276,9 +297,10 @@ flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmreleases -n flagger-system -w
 ```
 
-### 2. podinfo's side
+### 5.2 The loadtester
 
-The loadtester's `sourceRef` names the HelmRepository in Flagger's namespace:
+**Change:** a HelmRelease in `podinfo`. Its `sourceRef` names the
+HelmRepository in Flagger's namespace.
 
 **Write `apps/base/podinfo/loadtester.yaml`**
 ```yaml
@@ -300,12 +322,11 @@ spec:
         namespace: flagger-system
 ```
 
-The Canary. Flagger writes podinfo's route from `gatewayRefs`, so the
-`sectionName: https` pin from lesson 4 moves here. The load goes through the
-Gateway, not straight to the canary Service: Hubble only records HTTP metrics
-for traffic Cilium's Envoy handles, and the weighted split only happens there.
-It goes over HTTPS, since plain HTTP only gets the redirect; `hey` sends the
-`-host` name as SNI and skips certificate checks.
+### 5.3 The Canary
+
+**Change:** a Canary for Deployment `podinfo`. Flagger writes podinfo's
+HTTPRoute from `spec.service.gatewayRefs`, so lesson 4's
+`sectionName: https` pin moves here.
 
 **Write `apps/base/podinfo/canary.yaml`**
 ```yaml
@@ -339,7 +360,19 @@ spec:
           cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} https://cilium-gateway-web.gateway/"
 ```
 
-Flagger creates the Services, so podinfo's own is off:
+| Field | Why |
+| --- | --- |
+| `spec.analysis.interval` | One step every 30s |
+| `spec.analysis.threshold` | Three failed checks roll back |
+| `spec.analysis.stepWeight`, `maxWeight` | 10% more traffic per step, promote at 50% |
+| `webhooks[load].metadata.cmd` | Load through the Gateway, not straight to the canary Service: Hubble only records HTTP metrics for traffic Cilium's Envoy handles, and the weighted split only happens there. Over HTTPS, since plain HTTP only gets the redirect; `hey` sends the `-host` name as SNI and skips certificate checks. |
+
+### 5.4 podinfo's own Service off
+
+**Problem:** Flagger creates Services `podinfo`, `podinfo-primary` and
+`podinfo-canary`; the chart's Service would clash.
+
+**Change:** `service.enabled: false` in the base values.
 
 **Replace `apps/base/podinfo/values.yaml`**
 
@@ -377,7 +410,13 @@ data:
     # ── end new ──
 ```
 
-Drift detection would fight Flagger over replicas, so it ignores them:
+### 5.5 Drift detection ignores replicas
+
+**Problem:** Flagger scales Deployment `podinfo` to zero between releases,
+and helm-controller's drift detection would scale it back.
+
+**Change:** `spec.driftDetection.ignore` for `/spec/replicas` on
+Deployments.
 
 **Replace `apps/base/podinfo/release.yaml`**
 
@@ -403,7 +442,7 @@ spec:
       name: podinfo-values-${CLUSTER_NAME}
   values:
     image:
-      tag: 6.7.0 # {"$imagepolicy": "podinfo:podinfo:tag"}
+      tag: 6.7.1 # {"$imagepolicy": "podinfo:podinfo:tag"}
 ```
 
 After:
@@ -416,9 +455,6 @@ metadata:
   namespace: podinfo
 spec:
   interval: 10m
-  chartRef:
-    kind: OCIRepository
-    name: podinfo
   driftDetection:
     mode: enabled
     # ── new ──
@@ -427,6 +463,9 @@ spec:
         target:
           kind: Deployment
     # ── end new ──
+  chartRef:
+    kind: OCIRepository
+    name: podinfo
   valuesFrom:
     - kind: ConfigMap
       name: podinfo-values-base
@@ -437,15 +476,17 @@ spec:
       tag: 6.7.1 # {"$imagepolicy": "podinfo:podinfo:tag"}
 ```
 
-Flagger owns the route now:
+### 5.6 Hand the route to Flagger
 
-```sh
+**Change:** delete podinfo's HTTPRoute; Flagger writes its own.
+
+```bash
 git rm apps/base/podinfo/route.yaml
 ```
 
-### 3. Push and check
+Then commit podinfo's side:
 
-```sh
+```bash
 git pull
 git add apps/
 git commit -m "Canary releases for podinfo"
@@ -455,30 +496,37 @@ flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev get canaries -n podinfo -w
 ```
 
-Once it's `Initialized`:
+## 6. Verify
 
-```sh
+Once the Canary is `Initialized`:
+
+```bash
 kubectl --context k3d-dev get deploy,httproutes -n podinfo
+curl -s https://podinfo.kube.internal/ | jq .message
 ```
 
-`podinfo` is at 0, `podinfo-primary` serves, and the route is Flagger's.
+Expected: Deployment `podinfo` at 0, `podinfo-primary` serving, an HTTPRoute
+`podinfo` written by Flagger, and `"k3d"`.
 
-sofka / k9s: `:canaries podinfo`, `:deploy podinfo`,
-`:httproutes podinfo`
+sofka / k9s: `:canaries podinfo`, `:deploy podinfo`, `:httproutes podinfo`
 
-## Iterate
+## 7. Experiment
 
 Flagger starts a canary whenever the Deployment's pod template changes, so
 each release below changes a value in Git. In a second terminal, keep this
 running to see which version answers:
 
-```sh
+```bash
 while true; do curl -s https://podinfo.kube.internal/ | jq -r .message; sleep 1; done
 ```
 
-New or changed lines sit between `# ── new ──` and `# ── end new ──`.
+| Change | File | Result |
+| --- | --- | --- |
+| `stepWeight: 25`, with a new message to make a release | `apps/base/podinfo/canary.yaml`, `apps/dev/podinfo/values.yaml` | Two steps, 25 and 50, then promotion. Put 10 back before 7.2 |
 
-### 1. A release
+### 7.1 A release
+
+**Change:** a new message.
 
 **Replace `apps/dev/podinfo/values.yaml`**
 
@@ -520,7 +568,7 @@ data:
       repository: k3d-registry.localhost:5000/podinfo
 ```
 
-```sh
+```bash
 git pull
 git add apps/dev/podinfo/values.yaml
 git commit -m "podinfo: release one"
@@ -529,17 +577,15 @@ flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev get canaries -n podinfo -w
 ```
 
-The weights move 10% at a time, and the loop answers with both messages until
-it promotes. Watch the weights with
+Expected: the weights move 10% at a time, and the loop answers with both
+messages until it promotes. Watch the weights with
 `kubectl --context k3d-dev -n podinfo get httproute podinfo -o yaml`
 (sofka / k9s: `d` on the route).
 
-### Bigger steps
+### 7.2 A faulty release, with nothing watching
 
-`stepWeight: 25` on the Canary, with a new message to make a release: two
-steps, 25 and 50, then promotion. Put 10 back before the faulty release.
-
-### 2. A faulty release, with nothing watching
+**Change:** a new message, and podinfo's `faults.error`, which makes it
+return errors.
 
 **Replace `apps/dev/podinfo/values.yaml`**
 
@@ -574,8 +620,8 @@ metadata:
 data:
   values.yaml: |
     ui:
+      # ── new ──
       message: release two
-    # ── new ──
     faults:
       error: true
     # ── end new ──
@@ -583,7 +629,7 @@ data:
       repository: k3d-registry.localhost:5000/podinfo
 ```
 
-```sh
+```bash
 git pull
 git add apps/dev/podinfo/values.yaml
 git commit -m "podinfo: faulty release"
@@ -592,10 +638,11 @@ flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev get canaries -n podinfo -w
 ```
 
-The Canary's `analysis` has no `metrics` yet, so no check fails: Flagger promotes, and the loop prints nothing
-but errors. Revert the commit, the way you would in real life:
+Expected: the Canary's `analysis` has no `metrics` yet, so no check fails:
+Flagger promotes, and the loop prints nothing but errors. Revert the commit,
+the way you would in real life:
 
-```sh
+```bash
 git pull
 git revert --no-edit HEAD
 git push
@@ -603,15 +650,19 @@ flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev get canaries -n podinfo -w
 ```
 
-Wait for `Succeeded`.
+Wait for `Succeeded`: `apps/dev/podinfo/values.yaml` is back to `release
+one`.
 
-### 3. A metric check, and the faulty release again
+### 7.3 A metric check, and the faulty release again
 
-A MetricTemplate using Hubble's HTTP metrics. `destination_workload` and
-`destination_namespace` only exist with the `labelsContext` option from lesson
-7. It counts the canary's share of traffic: Flagger's canary pods run as
-Deployment `podinfo`, primary as `podinfo-primary`. Run the query in
-Prometheus first.
+**Problem:** Flagger's built-in metrics for `gatewayapi` read Envoy's own
+metrics, which Cilium doesn't export.
+
+**Change:** a MetricTemplate on Hubble's HTTP metrics, counting the
+canary's share of 5xx responses. Canary pods run as Deployment `podinfo`,
+primary as `podinfo-primary`. `destination_workload` and
+`destination_namespace` exist only with lesson 7's `labelsContext`. Run the
+query in Prometheus first.
 
 **Write `apps/base/podinfo/metric-template.yaml`**
 ```yaml
@@ -630,6 +681,8 @@ spec:
       /
     sum(rate(hubble_http_requests_total{destination_namespace="podinfo",destination_workload="podinfo"}[1m]))
 ```
+
+**Change:** the Canary checks it, failing above 1%.
 
 **Replace `apps/base/podinfo/canary.yaml`**
 
@@ -706,7 +759,7 @@ spec:
           cmd: "hey -z 1m -q 10 -c 2 -host podinfo.${CLUSTER_DOMAIN} https://cilium-gateway-web.gateway/"
 ```
 
-```sh
+```bash
 git pull
 git add apps/
 git commit -m "podinfo: error-rate check"
@@ -715,7 +768,7 @@ flux --context k3d-dev reconcile kustomization apps-base --with-source
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 ```
 
-Now the same faulty release:
+**Change:** the same faulty release as 7.2.
 
 **Replace `apps/dev/podinfo/values.yaml`**
 
@@ -732,9 +785,7 @@ metadata:
 data:
   values.yaml: |
     ui:
-      message: release two
-    faults:
-      error: true
+      message: release one
     image:
       repository: k3d-registry.localhost:5000/podinfo
 ```
@@ -752,8 +803,8 @@ metadata:
 data:
   values.yaml: |
     ui:
+      # ── new ──
       message: release two
-    # ── new ──
     faults:
       error: true
     # ── end new ──
@@ -761,7 +812,7 @@ data:
       repository: k3d-registry.localhost:5000/podinfo
 ```
 
-```sh
+```bash
 git pull
 git add apps/dev/podinfo/values.yaml
 git commit -m "podinfo: faulty release again"
@@ -770,11 +821,11 @@ flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev get canaries -n podinfo -w
 ```
 
-It rolls back after `threshold` failed checks, and the primary keeps serving.
-But Git still says broken: a rollback reverts the cluster, not Git. Ask why it
-failed, then revert:
+Expected: it rolls back after `threshold` failed checks, and the primary
+keeps serving. But Git still says broken: a rollback reverts the cluster,
+not Git. Ask why it failed, then revert:
 
-```sh
+```bash
 kubectl --context k3d-dev -n podinfo events --for canary/podinfo
 kubectl --context k3d-dev -n flagger-system logs deploy/flagger --tail 50
 git pull
@@ -791,7 +842,18 @@ sofka / k9s: `d` on the Canary; `:pods flagger-system`, `l`.
 > timestamp, `E` gives Flagger's events for each failed check, and `T` on
 > Deployment `podinfo` shows the canary scaling up and back to zero.
 
-## Exercises
+## 8. Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Deployment `podinfo` sits at 0 replicas | Expected: traffic goes to `podinfo-primary`; the original runs only during a canary | Look at `podinfo-primary` |
+| A faulty release is promoted | The Canary has no `metrics`, or the query returns nothing | 7.3's MetricTemplate; run its query in Prometheus |
+| Analysis fails with no data | No traffic to measure | The loadtester webhook; check `loadtester` is Ready |
+| No `destination_workload` label on Hubble metrics | `labelsContext` is missing from Cilium's values | [Lesson 7](07-monitoring.md) step 5.5 |
+| Helm and Flagger fight over replicas | Drift detection without the `/spec/replicas` ignore | 5.5 |
+| The rollback worked, but Git still holds the bad version | A rollback reverts the cluster, not Git | `git revert` the commit |
+
+## 9. Exercises
 
 1. Mirror a new tag (lesson 9 commits it) and watch the whole chain: commit,
    HelmRelease upgrade, canary analysis, promotion.
@@ -800,12 +862,14 @@ sofka / k9s: `d` on the Canary; `:pods flagger-system`, `l`.
    (`analysis.match` on a header, `iterations` instead of `maxWeight`), and
    route only `x-canary: true` traffic to the new version.
 
-## Retire podinfo
+## 10. Retire podinfo
 
-podinfo was the example workload for lessons 2 to 10; nothing after this needs
-it. Flagger stays, and so do the app layers, for the next apps. Git can't hold
-an empty folder, so each keeps a `.gitkeep`. podinfo's lines leave the Alert in
-the same commit:
+podinfo was the example workload for lessons 2 to 10; nothing after this
+needs it. Flagger stays, and so do the app layers, for the next apps.
+
+**Change:** delete podinfo's folders, keep each layer's folder with a
+`.gitkeep` (Git can't hold an empty folder), and take podinfo's lines out of
+the Alert, in one commit.
 
 **Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
@@ -900,8 +964,7 @@ spec:
     - { kind: HelmRepository, name: "*", namespace: flagger-system }
 ```
 
-
-```sh
+```bash
 git pull
 git rm -r apps/base/podinfo apps/dev/podinfo
 touch apps/base/.gitkeep apps/dev/.gitkeep
@@ -914,23 +977,21 @@ flux --context k3d-dev reconcile kustomization apps-base
 kubectl --context k3d-dev get namespace podinfo
 ```
 
-`prune` deletes everything podinfo had: the namespace, the HelmReleases, the
-image automation and the Canary. `NotFound` once it's done.
+Expected: `NotFound` once it's done. `prune` deletes everything podinfo had:
+the namespace, the HelmReleases, the image automation and the Canary.
 
-## Where it gets hard
+## 11. Summary
 
-- Flagger takes over the Deployment: traffic goes to `podinfo-primary`, and the
-  Deployment you manage sits at zero replicas between releases. Expect that in
-  every view of it.
-- Flagger's built-in metrics for `gatewayapi` are written for Envoy's own
-  metrics, which Cilium doesn't export. You write your own against Hubble's.
-- Without traffic there's nothing to measure and analysis fails. That's the
-  loadtester's job.
-- A rollback reverts the cluster, not Git. Git still holds the bad version
-  until you revert it.
+- A Canary makes Flagger own Deployment `podinfo`'s rollouts: `-primary`
+  serves, the original becomes the canary during a release.
+- Each step shifts HTTPRoute weight, runs the loadtester, and checks a
+  MetricTemplate on Hubble's HTTP metrics.
+- A failed analysis rolls the cluster back; Git still needs a revert.
+- podinfo is retired; Flagger and the app layers stay.
+- [Lesson 11](11-otel-demo.md) deploys a 20-service shop.
 
-## Links
+**Further reading**
 
-- <https://docs.flagger.app/tutorials/gatewayapi-progressive-delivery>
-- <https://docs.flagger.app/usage/metrics>
-- <https://docs.cilium.io/en/stable/observability/metrics/>
+- [Flagger: Gateway API progressive delivery](https://docs.flagger.app/tutorials/gatewayapi-progressive-delivery)
+- [Flagger metrics analysis](https://docs.flagger.app/usage/metrics)
+- [Cilium metrics](https://docs.cilium.io/en/stable/observability/metrics/)
