@@ -509,7 +509,8 @@ later lessons change Cilium's values through Git (Hubble metrics in lesson 7).
 So Cilium goes in Git now, before the lessons that build on it.
 
 `bootstrap.sh` installed Cilium with `helm`. A HelmRelease with the same
-release name and namespace takes that release over, so Flux owns the CNI.
+release name and namespace upgrades that release instead of installing a
+second one, so Cilium's chart version and values come from Git from then on.
 
 | File | Contents |
 | --- | --- |
@@ -865,7 +866,7 @@ How they behave differently:
 
 | | Argo CD | Flux |
 | --- | --- | --- |
-| Drift | Self-heal reverts any managed object, Helm or not, as soon as it sees it | A Kustomization re-applies plain manifests at its `interval` (10m here). A HelmRelease ignores drift in what Helm installed unless `driftDetection.mode: enabled` |
+| Drift | Self-heal reverts any managed object, Helm or not, on its next comparison | A Kustomization re-applies plain manifests at its `interval` (10m here). A HelmRelease ignores drift in what Helm installed unless `driftDetection.mode: enabled` |
 | Change detection | Watches live state | Polls Git at the GitRepository `interval` (1m here) and re-applies on a timer |
 | Helm | Renders the chart itself; no Helm release exists | A real Helm release: `helm list`, `helm history` and Helm hooks all apply |
 | Ordering | Sync waves within an app | `dependsOn` between Kustomizations or HelmReleases |

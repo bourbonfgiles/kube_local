@@ -84,8 +84,8 @@ data:
 The role needs `route53:ChangeResourceRecordSets` on the hosted zone, and
 `route53:ListHostedZones`, `route53:ListResourceRecordSets` and
 `route53:ListTagsForResources`. The listing permissions do the job that
-`--rfc2136-axfr` does here: without them it can't see what it owns, so it
-can't delete anything.
+`--rfc2136-axfr` does here: without them ExternalDNS can't list the records or the TXT
+records that mark which ones it created, so it never deletes any.
 
 ## Requirements
 

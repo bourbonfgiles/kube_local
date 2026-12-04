@@ -179,7 +179,8 @@ Each row is one commit, then its revert. What happens is the point; try any you 
 
 ### 1. Move a tag under running pods
 
-Pull on every pod start, so the next restart sees whatever the tag points at:
+Set `image.pullPolicy: Always`, so the kubelet resolves the tag to a digest
+again on every pod start:
 
 **Replace `apps/dev/podinfo/values.yaml`**
 

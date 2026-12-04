@@ -592,7 +592,7 @@ flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev get canaries -n podinfo -w
 ```
 
-No metrics yet, so nothing notices: it promotes, and the loop prints nothing
+The Canary's `analysis` has no `metrics` yet, so no check fails: Flagger promotes, and the loop prints nothing
 but errors. Revert the commit, the way you would in real life:
 
 ```sh
