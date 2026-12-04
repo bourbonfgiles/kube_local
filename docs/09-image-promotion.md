@@ -85,16 +85,19 @@ usually separate clusters reading separate paths or branches, which
 
 ## 3. Prerequisites
 
-**In the cluster**
+![Prerequisites. In the cluster: both image controllers in the FluxInstance (lesson 6); a deploy key with write access, Secret flux-system/flux-system (lesson 2); podinfo 6.7.0 running from the mirror with 6.7.1 mirrored (lesson 8). On your machine: skopeo, flux, kubectl, git, sofka or k9s](images/09-prerequisites.svg)
 
-| Needs | From | Check |
-| --- | --- | --- |
-| Both image controllers in the `FluxInstance`'s `components` | [Lesson 6](06-flux-operator.md) | `kubectl --context k3d-dev get deploy -n flux-system` lists `image-reflector-controller` and `image-automation-controller` |
-| Deploy key Secret `flux-system/flux-system` with write access | [Lesson 2](02-flux.md) | GitHub, Settings, Deploy keys: **Allow write access** ticked |
-| podinfo `6.7.0` from the local registry, `6.7.1` mirrored | [Lesson 8](08-registry.md) | `skopeo list-tags --tls-verify=false docker://localhost:5050/podinfo` lists both |
+From [lesson 2](02-flux.md), [lesson 6](06-flux-operator.md) and
+[lesson 8](08-registry.md); tools from [lesson 0](00-tools.md). Check them:
 
-**On your machine:** `skopeo`, `flux`, `kubectl`, `git`, and `sofka` or
-`k9s` ([lesson 0](00-tools.md)).
+```bash
+kubectl --context k3d-dev get deploy -n flux-system image-reflector-controller image-automation-controller
+skopeo list-tags --tls-verify=false docker://localhost:5050/podinfo
+```
+
+Expected: both Deployments `1/1`, and both `6.7.0` and `6.7.1` listed. The
+deploy key's write access is on GitHub: the repo's **Settings**, **Deploy
+keys**, **Allow write access** ticked.
 
 ## 4. By hand, for comparison
 
