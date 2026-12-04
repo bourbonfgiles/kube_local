@@ -19,18 +19,12 @@ every rollback is a commit you can read in `git log`.
 
 ```mermaid
 flowchart TB
-  s1["`**1. Mirror the image**
-You: skopeo copy 6.7.1 into localhost:5050`"]
-  s2["`**2. ImageRepository**
-image-reflector-controller lists the tags every minute`"]
-  s3["`**3. ImagePolicy**
-image-reflector-controller picks the newest in >=6.0.0 <7.0.0`"]
-  s4["`**4. ImageUpdateAutomation**
-image-automation-controller rewrites the marked tag, commits and pushes to master`"]
-  s5["`**5. GitRepository and Kustomization**
-source-controller fetches the commit, kustomize-controller applies the HelmRelease`"]
-  s6["`**6. HelmRelease**
-helm-controller upgrades podinfo: pods run 6.7.1`"]
+  s1["<b>1. Mirror the image</b><br/>You copy 6.7.1 into the registry with skopeo"]
+  s2["<b>2. ImageRepository</b><br/>image-reflector-controller lists the tags"]
+  s3["<b>3. ImagePolicy</b><br/>image-reflector-controller picks the newest 6.x"]
+  s4["<b>4. ImageUpdateAutomation</b><br/>image-automation-controller commits the tag to Git"]
+  s5["<b>5. GitRepository and Kustomization</b><br/>source- and kustomize-controller apply the HelmRelease"]
+  s6["<b>6. HelmRelease</b><br/>helm-controller upgrades podinfo to 6.7.1"]
   s1 --> s2 --> s3 --> s4 --> s5 --> s6
 ```
 
