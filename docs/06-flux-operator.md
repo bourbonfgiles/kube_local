@@ -12,6 +12,8 @@ Flux managed by Flux Operator from a FluxInstance in Git, the bootstrap
 files gone, the Flux Web UI at `https://flux.kube.internal`, and every Flux
 failure posted to a Discord channel.
 
+**Flux upgrades itself from Git, and tells you when anything fails.**
+
 **Why:** upgrading Flux becomes a one-line commit instead of re-running
 `flux bootstrap`, the whole estate is visible in one UI, and failures reach
 you without looking.

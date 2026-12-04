@@ -11,6 +11,8 @@ cd ~/repos/personal/kube_local
 Upstream images mirrored into the local registry, podinfo pulling from it,
 and a clear picture of tags versus digests.
 
+**A tag can move; a digest can't.**
+
 **Why:** many teams mirror vendor images into ECR so clusters never pull
 from the internet directly. Lesson 9 promotes images from this mirror, and
 lesson 14 builds into it.

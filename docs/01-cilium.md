@@ -6,6 +6,8 @@ A Gateway on `10.89.0.200`, an HTTPRoute splitting traffic between two
 podinfo releases by path, header and weight, and Hubble showing every
 request.
 
+**One Gateway, many routes: Cilium is the network, the load balancer and the ingress.**
+
 **Why:** Cilium is this cluster's networking, load balancing and ingress in
 one. Every later lesson exposes its app through a Gateway, so routing has to
 be understood before Flux starts managing it.

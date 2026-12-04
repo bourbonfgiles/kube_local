@@ -11,6 +11,8 @@ cd ~/repos/personal/kube_local
 Karpenter creating and removing nodes as pods come and go, making the same
 decisions it would on EKS, on fake nodes that cost nothing.
 
+**Pods ask for capacity; Karpenter creates nodes to fit them, then removes them.**
+
 **Why:** Karpenter is the node autoscaler on most EKS clusters. NodePools
 and disruption behave the same here, without paying for instances.
 

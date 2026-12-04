@@ -11,6 +11,8 @@ cd ~/repos/personal/kube_local
 The shop's `accounting` consumer scaling out when Kafka lag builds up and
 back in when it clears, instead of on CPU.
 
+**Scale a consumer on the work waiting for it, not on its CPU.**
+
 **Why:** a queue worker's real signal is how much work is waiting. CPU says
 little about it, and that signal lives outside Kubernetes.
 

@@ -5,6 +5,8 @@
 One way to look at anything in these lessons from three tools, and a habit
 for working out **why** something is broken before reading its YAML.
 
+**Every check is a kubectl command first; sofka and k9s show the same objects, live.**
+
 **Why:** every later lesson checks its work with these tools. Each check is
 the `kubectl` command, then one `sofka / k9s:` line with the keys, so they
 need to be familiar first.

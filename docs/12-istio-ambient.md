@@ -16,6 +16,8 @@ cd ~/repos/personal/kube_local
 mTLS with workload identity between the shop's services, L7 policy where
 it's wanted, and WireGuard encrypting what isn't meshed.
 
+**Encryption and identity are different problems, solved by different layers.**
+
 **Why:** [lesson 4](04-cert-manager.md)'s HTTPS stops at the Gateway. From
 there to the Service, and between every pod, traffic is plain HTTP over
 VXLAN on `k3d0`.

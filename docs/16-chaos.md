@@ -11,6 +11,8 @@ cd ~/repos/personal/kube_local
 Scheduled experiments that kill pods, add latency and burn CPU in the shop,
 all switched on and off by one value in Git.
 
+**Breaking things on purpose, behind one switch in Git.**
+
 **Why:** breaking things on purpose, on a schedule, finds out what copes
 before a real failure does. One switch in Git makes it safe to leave
 installed.

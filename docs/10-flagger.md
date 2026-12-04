@@ -12,6 +12,8 @@ A new podinfo version taking 10%, then 20%... of traffic through the
 Gateway, promoted if healthy and rolled back if not. With lesson 9, a
 mirrored tag becomes a canary release with no hands involved.
 
+**A release reaches a slice of traffic first, and metrics decide if it goes further.**
+
 **Why:** a bad release reaches a slice of traffic and is rolled back on
 metrics, instead of reaching everyone at once.
 

@@ -11,6 +11,8 @@ cd ~/repos/personal/kube_local
 Every HTTPRoute's hostname resolving from your machine within a minute, with
 no DNS edits by hand.
 
+**Put a hostname on a route, and the DNS record follows.**
+
 **Why:** every later lesson exposes a UI or app at `<name>.kube.internal`.
 ExternalDNS creates those records from the routes themselves, the same way it
 manages Route53 on EKS.

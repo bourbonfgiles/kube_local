@@ -12,6 +12,8 @@ Prometheus scraping the cluster, Cilium and Hubble; Grafana and Prometheus
 at `grafana.kube.internal` and `prometheus.kube.internal`, Grafana's admin
 login from SOPS; and the network as graphs as well as flows.
 
+**Charts declare what to scrape; Prometheus finds it, Grafana shows it.**
+
 **Why:** later lessons decide things from metrics: Flagger promotes or rolls
 back a canary on Hubble's HTTP metrics, and KEDA scales on Kafka lag.
 

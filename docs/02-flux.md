@@ -11,6 +11,8 @@ cd ~/repos/personal/kube_local
 Flux syncing this repo: the lesson 1 Gateway and podinfo coming from Git,
 and, last, Cilium itself managed by Flux.
 
+**From here on, Git is the only way to change the cluster.**
+
 **Why:** from here on, Git is the only way into the cluster. You push, Flux
 pulls and applies, and every change has a commit behind it.
 

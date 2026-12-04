@@ -11,6 +11,8 @@ cd ~/repos/personal/kube_local
 A Minecraft server you and friends can join, and a flame graph of what its
 JVM spends time on, taken with BPF from the host.
 
+**The JVM in the pod is a process on your machine, so BPF tools profile it directly.**
+
 **Why:** a real stateful JVM workload, with players to make load, for the
 BPF Performance Tools book. Rootful Podman shares the host's PID view, so
 the JVM is an ordinary process to tools on your machine.

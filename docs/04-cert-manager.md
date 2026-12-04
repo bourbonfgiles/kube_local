@@ -12,6 +12,8 @@ An HTTPS listener on the Gateway, a certificate for `*.kube.internal`
 renewed automatically, plain HTTP redirected to HTTPS, and Zen showing a
 padlock.
 
+**One annotation on the Gateway, and every route gets HTTPS your browser trusts.**
+
 **Why:** every UI from here on (Flux, Grafana, the shop) is served over
 HTTPS from one wildcard certificate, signed by a CA your machine trusts.
 

@@ -12,6 +12,8 @@ A 20-service shop at `otel.kube.internal`, every request traceable from the
 browser through gRPC calls and a Kafka hop, and the same calls visible in
 Hubble.
 
+**Twenty services, every request traced: microservices you can see.**
+
 **Why:** a realistic microservices estate with telemetry everywhere, to
 deploy and take apart. Lessons 13 and 16 scale and break it.
 

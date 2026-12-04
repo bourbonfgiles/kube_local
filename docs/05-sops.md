@@ -11,6 +11,8 @@ cd ~/repos/personal/kube_local
 The TSIG and CA Secrets stored encrypted in this public repo, and
 kustomize-controller decrypting them into the cluster.
 
+**Secrets go in Git encrypted; only the cluster and you can open them.**
+
 **Why:** lessons 3 and 4 left two Secrets made by hand, which a rebuild
 loses. With SOPS, Git holds every Secret too, and nothing in the cluster is
 made by hand except the decryption key.
