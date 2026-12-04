@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/notifications.yaml
+# infrastructure/dev-config/flux/notifications.yaml
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
@@ -35,5 +35,8 @@ spec:
     - { kind: HelmRepository, name: "*", namespace: external-dns }
     - { kind: HelmRelease, name: "*", namespace: podinfo }
     - { kind: OCIRepository, name: "*", namespace: podinfo }
+    - { kind: ImageRepository, name: "*", namespace: podinfo }
+    - { kind: ImagePolicy, name: "*", namespace: podinfo }
+    - { kind: ImageUpdateAutomation, name: "*", namespace: podinfo }
     - { kind: HelmRelease, name: "*", namespace: monitoring }
     - { kind: HelmRepository, name: "*", namespace: monitoring }
