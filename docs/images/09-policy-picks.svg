@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 408" width="900" height="408" role="img" aria-labelledby="t">
+  <title id="t">Which tag each ImagePolicy picks</title>
+  <style>
+    .frame { fill: none; stroke: #d0d7de; }
+    .card { fill: #f6f8fa; stroke: #d0d7de; }
+    .done { fill: #dafbe1; stroke: #aceebb; }
+    .warn { fill: #fff8c5; stroke: #eac54f; }
+    .chip { fill: none; stroke: #d0d7de; }
+    .pick { fill: #0969da; stroke: #0969da; }
+    .head { fill: #1f2328; font: 600 17px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .title { fill: #1f2328; font: 600 18px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .ctrl { fill: #0969da; font: 13px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .desc { fill: #59636e; font: 14px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .chipt { fill: #59636e; font: 14px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .pickt { fill: #ffffff; font: 600 14px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .arrow { stroke: #59636e; stroke-width: 1.5; fill: none; }
+    .tip { fill: #59636e; }
+    .c { text-anchor: middle; }
+    @media (prefers-color-scheme: dark) {
+      .frame { stroke: #3d444d; }
+      .card { fill: #151b23; stroke: #3d444d; }
+      .done { fill: #12261e; stroke: #1f4a33; }
+      .warn { fill: #272115; stroke: #4d3f1a; }
+      .chip { stroke: #3d444d; }
+      .pick { fill: #1f6feb; stroke: #1f6feb; }
+      .head, .title { fill: #f0f6fc; }
+      .ctrl { fill: #4493f8; }
+      .desc, .chipt { fill: #9198a1; }
+      .arrow { stroke: #9198a1; }
+      .tip { fill: #9198a1; }
+    }
+  </style>
+
+  <rect class="frame" x="1" y="1" width="898" height="406" rx="14"/>
+  <text class="head" x="24" y="36">Which tag each ImagePolicy picks</text>
+  <rect class="card" x="24" y="60" width="852" height="72" rx="10"/>
+  <text class="ctrl" x="44" y="90" style="font-size:15px">semver: &quot;&gt;=6.0.0 &lt;7.0.0&quot;</text>
+  <text class="desc" x="44" y="112">The newest stable 6.x</text>
+  <rect class="chip" x="374" y="78" width="150" height="36" rx="18"/>
+  <text class="chipt c" x="449.0" y="101">6.7.0</text>
+  <rect class="pick" x="540" y="78" width="150" height="36" rx="18"/>
+  <text class="pickt c" x="615.0" y="101">6.7.1</text>
+  <rect class="chip" x="706" y="78" width="150" height="36" rx="18"/>
+  <text class="chipt c" x="781.0" y="101">6.8.0-rc.1</text>
+  <rect class="card" x="24" y="144" width="852" height="72" rx="10"/>
+  <text class="ctrl" x="44" y="174" style="font-size:15px">semver: &quot;6.7.0&quot;</text>
+  <text class="desc" x="44" y="196">Rollback: Flux commits the older tag</text>
+  <rect class="pick" x="374" y="162" width="150" height="36" rx="18"/>
+  <text class="pickt c" x="449.0" y="185">6.7.0</text>
+  <rect class="chip" x="540" y="162" width="150" height="36" rx="18"/>
+  <text class="chipt c" x="615.0" y="185">6.7.1</text>
+  <rect class="chip" x="706" y="162" width="150" height="36" rx="18"/>
+  <text class="chipt c" x="781.0" y="185">6.8.0-rc.1</text>
+  <rect class="card" x="24" y="228" width="852" height="72" rx="10"/>
+  <text class="ctrl" x="44" y="258" style="font-size:15px">semver: &quot;&gt;=6.0.0-0&quot;</text>
+  <text class="desc" x="44" y="280">The -0 lets prereleases in</text>
+  <rect class="chip" x="374" y="246" width="150" height="36" rx="18"/>
+  <text class="chipt c" x="449.0" y="269">6.7.0</text>
+  <rect class="chip" x="540" y="246" width="150" height="36" rx="18"/>
+  <text class="chipt c" x="615.0" y="269">6.7.1</text>
+  <rect class="pick" x="706" y="246" width="150" height="36" rx="18"/>
+  <text class="pickt c" x="781.0" y="269">6.8.0-rc.1</text>
+  <rect class="card" x="24" y="312" width="852" height="72" rx="10"/>
+  <text class="ctrl" x="44" y="342" style="font-size:15px">alphabetical: asc</text>
+  <text class="desc" x="44" y="364">String order, not versions</text>
+  <rect class="chip" x="374" y="330" width="150" height="36" rx="18"/>
+  <text class="chipt c" x="449.0" y="353">6.7.0</text>
+  <rect class="chip" x="540" y="330" width="150" height="36" rx="18"/>
+  <text class="chipt c" x="615.0" y="353">6.7.1</text>
+  <rect class="pick" x="706" y="330" width="150" height="36" rx="18"/>
+  <text class="pickt c" x="781.0" y="353">6.8.0-rc.1</text>
+</svg>

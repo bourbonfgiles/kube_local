@@ -54,50 +54,27 @@ The marker tells image-automation-controller:
 When the ImagePolicy picks `6.7.1`, the controller rewrites `6.7.0` to
 `6.7.1` and commits. That commit is the deployment record.
 
-### What happens when a new tag arrives
-
-The lesson starts on `6.7.0`; lesson 8 already mirrored `6.7.1`.
-
-1. ImageRepository `podinfo` lists the tags and finds `6.7.1`.
-2. ImagePolicy `podinfo` checks it against `>=6.0.0 <7.0.0` and picks it.
-3. ImageUpdateAutomation `podinfo` rewrites the marked tag in
-   `apps/base/podinfo/release.yaml`.
-4. It commits and pushes to `master` as `fluxcdbot`.
-5. source-controller fetches the commit; kustomize-controller applies the
-   changed HelmRelease.
-6. helm-controller upgrades the release, and the Deployment rolls out
-   `6.7.1`.
-
 ### Where the tag lives
 
 A marker must be a real comment on a real field, which decides where the
-tag can live.
+tag can live:
 
-- **Today:** the tag is in ConfigMap `podinfo-values-dev`, inside
-  `data.values.yaml`. That key is one string: a marker inside it is part of
-  the string, not a comment, so the controller never rewrites it.
-- **After this lesson:** the tag is in the HelmRelease's `spec.values`,
-  where `image.tag` is a field of its own. The ConfigMap keeps the image
-  repository.
+- **Today:** in ConfigMap `podinfo-values-dev`, inside `data.values.yaml`.
+  That key is one string, so a marker in it is text, never rewritten.
+- **After this lesson:** in HelmRelease `spec.values`, where `image.tag` is
+  a field of its own. The ConfigMap keeps the image repository.
 
-helm-controller merges values in this order, and the last one wins:
+helm-controller merges the values in order, and the last one wins:
 
-| Order | From | Holds |
-| --- | --- | --- |
-| 1 | ConfigMap `podinfo-values-base` | Values every cluster shares |
-| 2 | ConfigMap `podinfo-values-dev` | The message and the image repository |
-| 3 | HelmRelease `spec.values` | The tag, rewritten by image-automation-controller |
+![helm-controller merges podinfo's values: ConfigMap podinfo-values-base, then ConfigMap podinfo-values-dev (one string field, markers never rewritten), then HelmRelease spec.values with the marked image.tag; the result is k3d-registry.localhost:5000/podinfo:6.7.1](images/09-values-merge.svg)
 
 ### Rollback is a policy decision
 
-The ImagePolicy, not a person, chooses the tag, so a rollback is a change to
-its range (full table in [Experiment](#8-experiment)):
+The ImagePolicy chooses the tag, not a person. To roll back, change its
+range and Flux commits the older tag. You'll try each of these in
+[Experiment](#8-experiment):
 
-| `spec.policy.semver.range` | Picks |
-| --- | --- |
-| `>=6.0.0 <7.0.0` | The newest stable 6.x: `6.7.1` |
-| `6.7.0` | Exactly `6.7.0`: Flux commits the older tag, podinfo rolls back |
-| `>=6.0.0-0` | Prereleases too, such as `6.8.0-rc.1` |
+![Which tag each ImagePolicy picks from 6.7.0, 6.7.1 and 6.8.0-rc.1: semver ">=6.0.0 <7.0.0" picks 6.7.1; "6.7.0" picks 6.7.0, a rollback; ">=6.0.0-0" picks 6.8.0-rc.1; alphabetical asc picks 6.8.0-rc.1](images/09-policy-picks.svg)
 
 ## 2. On EKS
 
@@ -433,16 +410,16 @@ git add apps/ infrastructure/dev-config/flux/notifications.yaml
 git commit -m "Image automation for podinfo"
 git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
-```
-
-The reconcile applies the commit now instead of at the next interval. Within
-the ImageUpdateAutomation's 5m interval, Flux makes its own commit. To run it
-straight away:
-
-```bash
 flux --context k3d-dev reconcile image update podinfo -n podinfo
 git pull
 ```
+
+| Command | Does |
+| --- | --- |
+| `git push` | Puts the image objects and the marker on `master` |
+| `flux reconcile kustomization flux-system --with-source` | source-controller fetches now, and kustomize-controller applies the new objects, instead of waiting for the interval |
+| `flux reconcile image update podinfo` | image-automation-controller runs now instead of within its 5m interval, and pushes its commit |
+| `git pull` | Brings `fluxcdbot`'s commit into your clone |
 
 > [!IMPORTANT]
 > From now on, `git pull` before every commit: Flux commits to `master` too,
