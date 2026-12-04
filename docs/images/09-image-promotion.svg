@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 788" width="900" height="788" role="img" aria-labelledby="t">
+  <title id="t">Image promotion workflow</title>
+  <style>
+    .frame { fill: none; stroke: #d0d7de; }
+    .card { fill: #f6f8fa; stroke: #d0d7de; }
+    .done { fill: #dafbe1; stroke: #aceebb; }
+    .head { fill: #1f2328; font: 600 17px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .title { fill: #1f2328; font: 600 18px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; text-anchor: middle; }
+    .ctrl { fill: #0969da; font: 13px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; text-anchor: middle; }
+    .desc { fill: #59636e; font: 14px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; text-anchor: middle; }
+    .arrow { stroke: #59636e; stroke-width: 1.5; fill: none; }
+    .tip { fill: #59636e; }
+    @media (prefers-color-scheme: dark) {
+      .frame { stroke: #3d444d; }
+      .card { fill: #151b23; stroke: #3d444d; }
+      .done { fill: #12261e; stroke: #1f4a33; }
+      .head, .title { fill: #f0f6fc; }
+      .ctrl { fill: #4493f8; }
+      .desc { fill: #9198a1; }
+      .arrow { stroke: #9198a1; }
+      .tip { fill: #9198a1; }
+    }
+  </style>
+
+  <rect class="frame" x="1" y="1" width="898" height="786" rx="14"/>
+  <text class="head" x="24" y="36">Image promotion workflow</text>
+
+  <!-- 1 -->
+  <rect class="card" x="24" y="60" width="852" height="84" rx="10"/>
+  <text class="title" x="450" y="88">1. Mirror the image</text>
+  <text class="ctrl" x="450" y="110">you, with skopeo</text>
+  <text class="desc" x="450" y="130">Copy 6.7.1 into the local registry</text>
+  <path class="arrow" d="M450 152 V170"/><path class="tip" d="M444 170 L456 170 L450 178 Z"/>
+
+  <!-- 2 -->
+  <rect class="card" x="24" y="184" width="852" height="84" rx="10"/>
+  <text class="title" x="450" y="212">2. ImageRepository</text>
+  <text class="ctrl" x="450" y="234">image-reflector-controller</text>
+  <text class="desc" x="450" y="254">Lists the registry's tags every minute</text>
+  <path class="arrow" d="M450 276 V294"/><path class="tip" d="M444 294 L456 294 L450 302 Z"/>
+
+  <!-- 3 -->
+  <rect class="card" x="24" y="308" width="852" height="84" rx="10"/>
+  <text class="title" x="450" y="336">3. ImagePolicy</text>
+  <text class="ctrl" x="450" y="358">image-reflector-controller</text>
+  <text class="desc" x="450" y="378">Picks the newest tag in &gt;=6.0.0 &lt;7.0.0</text>
+  <path class="arrow" d="M450 400 V418"/><path class="tip" d="M444 418 L456 418 L450 426 Z"/>
+
+  <!-- 4 -->
+  <rect class="card" x="24" y="432" width="852" height="84" rx="10"/>
+  <text class="title" x="450" y="460">4. ImageUpdateAutomation</text>
+  <text class="ctrl" x="450" y="482">image-automation-controller</text>
+  <text class="desc" x="450" y="502">Rewrites the marked tag, commits and pushes to master</text>
+  <path class="arrow" d="M450 524 V542"/><path class="tip" d="M444 542 L456 542 L450 550 Z"/>
+
+  <!-- 5 -->
+  <rect class="card" x="24" y="556" width="852" height="84" rx="10"/>
+  <text class="title" x="450" y="584">5. GitRepository and Kustomization</text>
+  <text class="ctrl" x="450" y="606">source-controller, kustomize-controller</text>
+  <text class="desc" x="450" y="626">Fetch the commit and apply the changed HelmRelease</text>
+  <path class="arrow" d="M450 648 V666"/><path class="tip" d="M444 666 L456 666 L450 674 Z"/>
+
+  <!-- 6 -->
+  <rect class="done" x="24" y="680" width="852" height="84" rx="10"/>
+  <text class="title" x="450" y="708">6. HelmRelease</text>
+  <text class="ctrl" x="450" y="730">helm-controller</text>
+  <text class="desc" x="450" y="750">Upgrades podinfo: pods run 6.7.1</text>
+</svg>

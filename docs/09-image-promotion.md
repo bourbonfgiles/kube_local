@@ -17,14 +17,7 @@ up committed to this repo and running in the cluster.
 Deployment; it changes the file that describes it, so every release and
 every rollback is a commit you can read in `git log`.
 
-| Step | Kind | Controller | What happens |
-| :---: | --- | --- | --- |
-| **1** | **Mirror the image** | You | `skopeo copy` puts `6.7.1` in the registry |
-| **2** | **ImageRepository** | image-reflector-controller | Lists the registry's tags every minute |
-| **3** | **ImagePolicy** | image-reflector-controller | Picks the newest tag in `>=6.0.0 <7.0.0` |
-| **4** | **ImageUpdateAutomation** | image-automation-controller | Rewrites the marked tag, commits and pushes to `master` |
-| **5** | **GitRepository**, **Kustomization** | source-controller, kustomize-controller | Fetch the commit and apply the changed HelmRelease |
-| **6** | **HelmRelease** | helm-controller | Upgrades podinfo; pods run `6.7.1` |
+![Image promotion workflow: you mirror 6.7.1; ImageRepository lists tags; ImagePolicy picks the newest 6.x; ImageUpdateAutomation commits it to Git; source-controller and kustomize-controller apply the HelmRelease; helm-controller upgrades podinfo](images/09-image-promotion.svg)
 
 ## 1. Concepts
 
