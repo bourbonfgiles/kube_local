@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/base/flux-operator/release.yaml
+# infrastructure/base/flux-operator/release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

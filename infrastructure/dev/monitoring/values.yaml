@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/dev/monitoring/values.yaml
+# infrastructure/dev/monitoring/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:

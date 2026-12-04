@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/base/cert-manager/values.yaml
+# infrastructure/base/cert-manager/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:

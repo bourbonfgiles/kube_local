@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/dev-config/flux/instance.yaml
+# infrastructure/dev-config/flux/instance.yaml
 apiVersion: fluxcd.controlplane.io/v1
 kind: FluxInstance
 metadata:

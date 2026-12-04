@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/apps/base/podinfo/source.yaml
+# apps/base/podinfo/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:

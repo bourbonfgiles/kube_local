@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/base/monitoring/namespace.yaml
+# infrastructure/base/monitoring/namespace.yaml
 apiVersion: v1
 kind: Namespace
 metadata:

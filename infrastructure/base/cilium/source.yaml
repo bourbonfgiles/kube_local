@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/base/cilium/source.yaml
+# infrastructure/base/cilium/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:

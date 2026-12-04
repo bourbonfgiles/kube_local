@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/base/gateway/redirect.yaml
+# infrastructure/base/gateway/redirect.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

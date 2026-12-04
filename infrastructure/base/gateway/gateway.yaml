@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/base/gateway/gateway.yaml
+# infrastructure/base/gateway/gateway.yaml
 apiVersion: v1
 kind: Namespace
 metadata:

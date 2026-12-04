@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/base/cert-manager/source.yaml
+# infrastructure/base/cert-manager/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
