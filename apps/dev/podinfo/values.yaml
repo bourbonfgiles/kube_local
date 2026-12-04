@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/apps/dev/podinfo/values.yaml
+# apps/dev/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -11,4 +11,4 @@ data:
     ui:
       message: k3d
     image:
-      tag: 6.7.0
+      repository: k3d-registry.localhost:5000/podinfo
