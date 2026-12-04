@@ -198,7 +198,7 @@ spec:
             requests: {cpu: "64"}
 ```
 
-Open sofka on the namespace first, so its timeline sees everything:
+Open sofka on the namespace first, so its timeline records every event:
 `:deployments broken`. Then, in a second terminal:
 
 ```sh

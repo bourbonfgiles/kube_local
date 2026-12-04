@@ -1,7 +1,8 @@
 # 9. Image promotion with Git writeback
 
-> You end up with: mirroring a tag is the only thing you do by hand. Flux
-> notices it, commits the new tag to this repo, and rolls it out.
+> You end up with: mirroring a tag is the only thing you do by hand. The
+> ImagePolicy picks it, image-automation-controller commits it to this repo,
+> and helm-controller upgrades the release.
 
 Run everything from the repo root; every path is relative to it:
 
@@ -30,8 +31,8 @@ flowchart LR
   hr --> pods["Pods on 6.7.1"]
 ```
 
-The marker is a comment on the line to rewrite, naming a policy. Here it's
-the one line of podinfo's HelmRelease that Flux will own:
+The marker is a YAML comment on the field to rewrite, naming an ImagePolicy.
+Here it's on `spec.values.image.tag` in podinfo's HelmRelease:
 
 **Example only: you write the whole file below**
 ```yaml
@@ -79,7 +80,8 @@ helm --kube-context k3d-dev upgrade podinfo oci://ghcr.io/stefanprodan/charts/po
   -n podinfo --reuse-values --set image.tag=6.7.1
 ```
 
-Git never hears about it, and Flux would undo it. Image automation makes the
+Git still says `6.7.0`, so helm-controller upgrades the release back at its
+next reconcile. Image automation makes the
 same decision from a policy and writes it to Git instead.
 
 ## Install with Flux
@@ -97,10 +99,11 @@ k3d registry and this cluster's branch.
 
 ### 1. Move the tag out of the ConfigMap
 
-The tag lives in `podinfo-values-dev` today, and Flux can't rewrite it there.
-To Flux, a ConfigMap's `values.yaml: |` block is one opaque string, so a marker
-inside it is never seen. The marker has to sit on a real YAML field, so the tag
-moves to the HelmRelease's own `spec.values`. It's a move, not an override:
+The tag is in ConfigMap `podinfo-values-dev` today. image-automation-controller
+only rewrites YAML fields that carry a marker comment, and the ConfigMap's
+`data.values.yaml` is a single string field: a marker inside it is part of the
+string, not a comment. So the tag moves to the HelmRelease's `spec.values`,
+where `image.tag` is a field of its own. It's a move, not an override:
 afterwards the tag is in one place only.
 
 helm-controller merges the values in this order, and the last one wins:
@@ -109,7 +112,7 @@ helm-controller merges the values in this order, and the last one wins:
 | --- | --- | --- |
 | 1 | ConfigMap `podinfo-values-base` | Values every cluster shares |
 | 2 | ConfigMap `podinfo-values-dev` | The message and the image repository |
-| 3 | `spec.values` | The tag, which Flux owns from now on |
+| 3 | HelmRelease `spec.values` | The tag, which image-automation-controller rewrites |
 
 First the HelmRelease gains the tag:
 
