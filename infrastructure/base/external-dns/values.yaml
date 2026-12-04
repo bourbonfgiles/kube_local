@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/base/external-dns/values.yaml
+# infrastructure/base/external-dns/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:

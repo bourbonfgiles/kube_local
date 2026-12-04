@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/apps/base/podinfo/monitor.yaml
+# apps/base/podinfo/monitor.yaml
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:

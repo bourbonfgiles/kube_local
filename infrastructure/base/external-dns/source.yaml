@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/base/external-dns/source.yaml
+# infrastructure/base/external-dns/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:

@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/infrastructure/base/cilium/values.yaml
+# infrastructure/base/cilium/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:

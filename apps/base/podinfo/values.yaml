@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/apps/base/podinfo/values.yaml
+# apps/base/podinfo/values.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:

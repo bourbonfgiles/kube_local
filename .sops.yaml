@@ -1,4 +1,4 @@
-# ~/repos/personal/kube_local/.sops.yaml
+# .sops.yaml
 creation_rules:
   - path_regex: secrets/.*\.yaml$
     encrypted_regex: ^(data|stringData)$
