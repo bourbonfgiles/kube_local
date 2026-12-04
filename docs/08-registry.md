@@ -1,38 +1,44 @@
 # 8. The registry (ECR stand-in)
 
-> You end up with: upstream images mirrored into the local registry, podinfo
-> pulling from it, and a clear picture of tags versus digests.
-
 Run everything from the repo root; every path is relative to it:
 
-```sh
+```bash
 cd ~/repos/personal/kube_local
 ```
 
-## What it is
+## What we're building
+
+Upstream images mirrored into the local registry, podinfo pulling from it,
+and a clear picture of tags versus digests.
+
+**A tag can move; a digest can't.**
+
+**Why:** many teams mirror vendor images into ECR so clusters never pull
+from the internet directly. Lesson 9 promotes images from this mirror, and
+lesson 14 builds into it.
+
+![skopeo copies the upstream podinfo image into the registry container, which nodes reach as k3d-registry.localhost:5000, and pods pull from it](images/08-registry.svg)
+
+## 1. Concepts
 
 A container registry stores images under names and serves them over the OCI
 distribution API. The dotfiles create one next to the cluster: a CNCF
 Distribution (`registry:2`) container outside k3d, so images survive
-`k3d cluster delete`. You fill it the way many teams fill ECR: by mirroring
-vendor images into it, so clusters never pull from the internet directly.
+`k3d cluster delete`.
 
-| Idea | Means |
+| Term | Means |
 | --- | --- |
 | Repository | A name, such as `podinfo` |
 | Tag | A movable label on an image (`6.7.1`). Can be re-pointed. |
 | Digest | The content hash (`sha256:...`). Can't change. |
 | Manifest list | One digest standing for several architectures; the client picks its own |
 
-```mermaid
-flowchart LR
-  up["ghcr.io/stefanprodan/podinfo"] -->|"skopeo copy --all"| reg["Registry container<br/>localhost:5050 from your machine"]
-  reg -->|"k3d-registry.localhost:5000"| nodes["containerd on each node"]
-  nodes --> pods["Pods"]
-```
+One registry, two names:
 
-One registry, two names: your machine reaches it as `localhost:5050`; nodes
-and pods reach it as `k3d-registry.localhost:5000`.
+| From | Name |
+| --- | --- |
+| Your machine | `localhost:5050` |
+| Nodes and pods | `k3d-registry.localhost:5000` |
 
 | ECR | Here |
 | --- | --- |
@@ -43,43 +49,56 @@ and pods reach it as `k3d-registry.localhost:5000`.
 | Scan on push, lifecycle policies | Not available |
 | Pull-through cache | Not configured; you mirror by hand |
 
-## On EKS
+## 2. On EKS
 
-ECR, with nodes pulling through their instance role and CI pushing through an
-IAM role. Mirroring vendor images is usually an ECR pull-through cache rule
-or a pipeline running the same `skopeo copy`.
+ECR, with nodes pulling through their instance role and CI pushing through
+an IAM role. Mirroring vendor images is usually an ECR pull-through cache
+rule or a pipeline running the same `skopeo copy`.
 
-## Requirements
+## 3. Prerequisites
 
-**In the cluster**: the registry container (dotfiles creates it with the
-cluster). podinfo from lesson 2.
+![Prerequisites: the registry container from dotfiles and podinfo from lesson 2; skopeo, curl, jq, kubectl, sofka or k9s](images/08-prerequisites.svg)
 
-**On your machine**: `skopeo` (Bazzite base image; `brew install skopeo` on
-macOS), `curl`, `jq`, `kubectl`, and `sofka` or `k9s` ([lesson 0](00-tools.md)).
+podinfo from [lesson 2](02-flux.md); tools from [lesson 0](00-tools.md). `skopeo` is in the Bazzite base image (`brew install skopeo` on macOS). Check the registry:
 
-## By hand, for comparison
+```bash
+curl -s localhost:5050/v2/_catalog | jq
+```
+
+Expected: a JSON `repositories` list, even an empty one.
+
+## 4. By hand, for comparison
 
 > [!NOTE]
-> Read this, don't run it. Below, podinfo's values in Git point at the mirror.
+> Read this, don't run it. Below, podinfo's values in Git point at the
+> mirror.
 
-Nothing to install: the registry is already there. By hand you'd point a
-workload at it with `--set`:
+Nothing to install: the registry is already there. By hand a workload is
+pointed at it with `--set`:
 
 **Example only: don't run it**
-```sh
+```bash
 helm --kube-context k3d-dev upgrade podinfo oci://ghcr.io/stefanprodan/charts/podinfo \
   -n podinfo --reuse-values --set image.repository=k3d-registry.localhost:5000/podinfo
 ```
 
-Flux would revert that at its next reconcile; the change belongs in Git.
+helm-controller reverts that at its next reconcile; the change belongs in
+Git.
 
-## Install with Flux
+## 5. Configure
 
-### 1. Mirror
+| Kind | Name | File or command |
+| --- | --- | --- |
+| Images | `podinfo:6.7.0`, `podinfo:6.7.1` | `skopeo copy` |
+| ConfigMap, changed | `podinfo/podinfo-values-dev` | `apps/dev/podinfo/values.yaml` |
 
-Pushing images is outside Kubernetes, so it stays a command:
+### 5.1 Mirror
 
-```sh
+**Change:** copy two podinfo tags from upstream. Pushing images is outside
+Kubernetes, so it stays a command. `--all` copies every architecture, so the
+digest stays the same as upstream.
+
+```bash
 for t in 6.7.0 6.7.1; do
   skopeo copy --all --dest-tls-verify=false \
     docker://ghcr.io/stefanprodan/podinfo:$t \
@@ -87,25 +106,10 @@ for t in 6.7.0 6.7.1; do
 done
 ```
 
-`--all` copies every architecture, so the digest stays the same as upstream.
+### 5.2 podinfo from the mirror
 
-```sh
-curl -s localhost:5050/v2/_catalog | jq
-skopeo list-tags --tls-verify=false docker://localhost:5050/podinfo
-skopeo inspect --format '{{.Digest}}' docker://ghcr.io/stefanprodan/podinfo:6.7.0
-skopeo inspect --tls-verify=false --format '{{.Digest}}' docker://localhost:5050/podinfo:6.7.0
-```
-
-The two digests match: it's the same image.
-
-### 2. podinfo from the mirror
-
-No new objects: podinfo's values change to pull from the mirror. The image
-location is local; on EKS the same keys would name your ECR repo.
-
-| Kind | Name | File |
-| --- | --- | --- |
-| ConfigMap, changed | `podinfo/podinfo-values-dev` | `apps/dev/podinfo/values.yaml` |
+**Change:** podinfo's dev values name the mirror and pin `6.7.0`. No new
+objects; on EKS the same keys would name the ECR repository.
 
 **Replace `apps/dev/podinfo/values.yaml`**
 
@@ -146,41 +150,60 @@ data:
     # ── end new ──
 ```
 
-```sh
+## 6. Deploy
+
+```bash
 git add apps/dev/podinfo/values.yaml
 git commit -m "podinfo from the local mirror"
 git push
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
+```
+
+## 7. Verify
+
+### The mirror
+
+```bash
+skopeo list-tags --tls-verify=false docker://localhost:5050/podinfo
+skopeo inspect --format '{{.Digest}}' docker://ghcr.io/stefanprodan/podinfo:6.7.0
+skopeo inspect --tls-verify=false --format '{{.Digest}}' docker://localhost:5050/podinfo:6.7.0
+```
+
+Expected: both tags listed, and the two digests equal: it's the same image.
+
+### The pods
+
+```bash
 kubectl --context k3d-dev -n podinfo get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.containerStatuses[0].imageID}{"\n"}{end}'
 ```
 
-Each pod's `Image ID` is the digest it resolved. When a pull fails,
+Expected: each pod's image ID is `k3d-registry.localhost:5000/podinfo@sha256:...`,
+the digest it resolved. When a pull fails,
 `kubectl --context k3d-dev -n podinfo describe pod` has the reason under
 Events.
 
 sofka / k9s: `:pods podinfo`, `d`, the `Image ID` line. sofka extra
 ([lesson 0](00-tools.md)): `X` names `ErrImagePull` and the event behind it.
 
-## Iterate
+## 8. Experiment
 
-Everything here changes `apps/dev/podinfo/values.yaml` and ends where
-it started: the mirror, tag `6.7.0`. New or changed lines sit between
-`# ── new ──` and `# ── end new ──`.
+Everything here changes `apps/dev/podinfo/values.yaml` and ends where it
+started: the mirror, tag `6.7.0`.
 
-### Changes worth knowing
+Each row is one commit, then its revert. Try any you like.
 
-Each row is one commit, then its revert. What happens is the point; try any you like.
-
-| Change | What happens |
+| Change | Result |
 | --- | --- |
-| `image.repository: localhost:5050/podinfo` in `apps/dev/podinfo/values.yaml` | The new pod is stuck in `ErrImagePull`: inside the cluster, `localhost` is the node. The old pods keep serving, because the rollout never got a new pod ready. |
-| `image.tag: 6.7.0@sha256:<digest>`, the digest from `skopeo inspect --tls-verify=false --format '{{.Digest}}' docker://localhost:5050/podinfo:6.7.0` | Works, and can't change under you whatever happens to the tag. The chart builds `repository:tag`, so the digest goes after the tag. |
+| `image.repository: localhost:5050/podinfo` | The new pod is stuck in `ErrImagePull`: inside the cluster, `localhost` is the node. The old pods keep serving, because the rollout never got a new pod ready. |
+| `image.tag: 6.7.0@sha256:<digest>`, the digest from `skopeo inspect --tls-verify=false --format '{{.Digest}}' docker://localhost:5050/podinfo:6.7.0` | Works, and can't change whatever happens to the tag. The chart builds `repository:tag`, so the digest goes after the tag. |
 | `skopeo copy` without `--all`, to `localhost:5050/podinfo:6.7.0-single`, then compare digests with upstream | They differ: only your architecture was copied, not the manifest list. |
 
-### 1. Move a tag under running pods
+### 8.1 Move a tag under running pods
 
-Set `image.pullPolicy: Always`, so the kubelet resolves the tag to a digest
-again on every pod start:
+Full steps: the result surprises, and lesson 9 depends on understanding it.
+
+**Change:** `image.pullPolicy: Always`, so the kubelet resolves the tag to a
+digest again on every pod start.
 
 **Replace `apps/dev/podinfo/values.yaml`**
 
@@ -219,13 +242,13 @@ data:
       message: k3d
     image:
       repository: k3d-registry.localhost:5000/podinfo
-      # ── new ──
       tag: 6.7.0
+      # ── new ──
       pullPolicy: Always
       # ── end new ──
 ```
 
-```sh
+```bash
 git add apps/dev/podinfo/values.yaml
 git commit -m "podinfo: tag, always pull"
 git push
@@ -234,9 +257,9 @@ kubectl --context k3d-dev -n podinfo get pods -o jsonpath='{range .items[*]}{.me
 ```
 
 Now push a different image under a tag that already exists: upstream's
-`6.7.1`, into your mirror as `6.7.0`. Then restart the pods:
+`6.7.1`, into the mirror as `6.7.0`. Then restart the pods:
 
-```sh
+```bash
 skopeo copy --all --dest-tls-verify=false \
   docker://ghcr.io/stefanprodan/podinfo:6.7.1 \
   docker://localhost:5050/podinfo:6.7.0
@@ -245,17 +268,17 @@ kubectl --context k3d-dev -n podinfo rollout status deploy podinfo
 kubectl --context k3d-dev -n podinfo get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.containerStatuses[0].imageID}{"\n"}{end}'
 ```
 
-Git and the pod spec still say `6.7.0`, but the `Image ID` has changed: the
-pods run `6.7.1`. Nothing in Git changed, so Git no longer tells you what's
-running. ECR with tag immutability on refuses that push
-(`ImageTagAlreadyExistsException`), so a tag always means one image. On any
-registry, a digest in the values does the same (the Iterate table above).
+Expected: Git and the pod spec still say `6.7.0`, but the image ID has
+changed: the pods run `6.7.1`. Git no longer says what's running. ECR with
+tag immutability on refuses that push (`ImageTagAlreadyExistsException`), so
+a tag always means one image. On any registry, a digest in the values does
+the same (the table above).
 
 Repair the mirror: copy upstream's real `6.7.0` back over the tag, and
-restart. This isn't a rollback. Git said `6.7.0` throughout; the upgrade to
+restart. This isn't a rollback: Git said `6.7.0` throughout. The upgrade to
 `6.7.1` is lesson 9, done by Flux.
 
-```sh
+```bash
 skopeo copy --all --dest-tls-verify=false \
   docker://ghcr.io/stefanprodan/podinfo:6.7.0 \
   docker://localhost:5050/podinfo:6.7.0
@@ -265,7 +288,9 @@ kubectl --context k3d-dev -n podinfo rollout status deploy podinfo
 
 `pullPolicy: Always` makes the restart pull it again. Under the default,
 `IfNotPresent`, the nodes would keep running the `6.7.1` they cached under
-that tag. Then drop `pullPolicy`:
+that tag.
+
+**Change:** drop `pullPolicy` again.
 
 **Replace `apps/dev/podinfo/values.yaml`**
 
@@ -308,7 +333,7 @@ data:
       tag: 6.7.0
 ```
 
-```sh
+```bash
 git add apps/dev/podinfo/values.yaml
 git commit -m "podinfo: default pull policy"
 git push
@@ -316,30 +341,41 @@ flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev -n podinfo get pods
 ```
 
-## Exercises
+## 9. Troubleshooting
 
-1. Mirror an image you'll need later (`registry.k8s.io/pause:3.10` for lesson
-   14).
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `ErrImagePull` for `localhost:5050/...` | Inside the cluster, `localhost` is the node | Use `k3d-registry.localhost:5000` in anything the cluster reads |
+| `curl` from a pod to `k3d-registry.localhost` is refused | curl maps every `*.localhost` name to `127.0.0.1`; containerd and Flux resolve it normally | `wget`, or `curl --resolve` |
+| skopeo fails with a TLS error | The registry serves plain HTTP | `--tls-verify=false` (and `--dest-tls-verify=false` when copying to it); `insecure: true` on a Flux ImageRepository |
+| Pods run different content under the same tag | No tag immutability: someone overwrote the tag | Mirror a new tag; pin a digest where it matters |
+| Mirrored digest differs from upstream | `skopeo copy` without `--all` copied one architecture | Copy with `--all` |
+
+> [!WARNING]
+> Semver promotion in [lesson 9](09-image-promotion.md) trusts that tags
+> never change, and nothing here enforces it.
+
+## 10. Exercises
+
+1. Mirror an image needed later: `registry.k8s.io/pause:3.10` for lesson 14.
 2. Find a multi-arch image's manifest list:
    `skopeo inspect --raw docker://localhost:5050/podinfo:6.7.1 | jq`.
 3. Harder: run Zot as a HelmRelease (built-in auth, RBAC, scanning) as a
-   second, ECR-like registry. Pods then need an `imagePullSecret`, and Flux's
-   ImageRepository a `secretRef` in lesson 9.
+   second, ECR-like registry. Pods then need an `imagePullSecret`, and
+   lesson 9's ImageRepository a `secretRef`.
 
-## Where it gets hard
+## 11. Summary
 
-- Pods can't use `localhost:5050`. Always `k3d-registry.localhost:5000` inside
-  the cluster.
-- `curl` from a pod to `k3d-registry.localhost` is refused: curl maps every
-  `*.localhost` name to `127.0.0.1`. Use `wget` or `curl --resolve`.
-  containerd and Flux resolve it normally.
-- Plain HTTP means `--tls-verify=false` for skopeo and `insecure: true` for
-  Flux.
-- Without tag immutability, semver promotion (lesson 9) trusts that tags never
-  change, and nothing here enforces it.
+- One registry outside k3d: `localhost:5050` from your machine,
+  `k3d-registry.localhost:5000` from the cluster.
+- `skopeo copy --all` mirrors an image with its upstream digest.
+- A tag can be re-pointed; a digest can't. Without tag immutability, only a
+  digest says exactly what runs.
+- [Lesson 9](09-image-promotion.md) lets Flux promote new tags from this
+  mirror.
 
-## Links
+**Further reading**
 
-- <https://k3d.io/stable/usage/registries/>
-- <https://github.com/containers/skopeo>
-- <https://distribution.github.io/distribution/>
+- [k3d registries](https://k3d.io/stable/usage/registries/)
+- [skopeo](https://github.com/containers/skopeo)
+- [CNCF Distribution](https://distribution.github.io/distribution/)

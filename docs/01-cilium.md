@@ -1,17 +1,29 @@
 # 1. Cilium and Gateway API
 
-> You end up with: a Gateway on `10.89.0.200`, routes splitting traffic
-> between two podinfo releases by path, header and weight, and Hubble showing
-> every request.
+## What we're building
 
-## What it is
+A Gateway on `10.89.0.200`, an HTTPRoute splitting traffic between two
+podinfo releases by path, header and weight, and Hubble showing every
+request.
+
+**One Gateway, many routes: Cilium is the network, the load balancer and the ingress.**
+
+**Why:** Cilium is this cluster's networking, load balancing and ingress in
+one. Every later lesson exposes its app through a Gateway, so routing has to
+be understood before Flux starts managing it.
+
+![curl reaches the LoadBalancer Service 10.89.0.200, then Gateway web, then HTTPRoute demo, which sends / to blue-podinfo and /green, the x-colour header or 10% to green-podinfo](images/01-gateway.svg)
+
+This lesson stays by hand, in `~/repos/personal/scratch/01/`: Cilium must
+exist before Flux can run. [Lesson 2](02-flux.md) moves the Gateway into Git.
+
+## 1. Concepts
 
 ### Cilium
 
 Cilium is the cluster's CNI: it gives every pod an address and moves packets
-between them. It does it with eBPF programs loaded into the kernel on each
-node, rather than iptables rules. In this cluster it also replaces three
-things k3s would normally run:
+between them, with eBPF programs in each node's kernel rather than iptables
+rules. Here it also replaces three things k3s would normally run:
 
 | Job | Usually done by | Here |
 | --- | --- | --- |
@@ -20,7 +32,7 @@ things k3s would normally run:
 | `type: LoadBalancer` | A cloud LB, or k3s servicelb | Cilium LB-IPAM hands out `10.89.0.200-250`; L2 announcements answer ARP for them |
 | Ingress / Gateway | Traefik | Cilium's Gateway API, using an Envoy proxy it runs on each node |
 
-`bootstrap.sh` installed all of this. This lesson is about using it.
+`overlays/local/bootstrap.sh` installed all of this.
 
 ### Gateway API
 
@@ -33,18 +45,10 @@ owns its part:
 | `Gateway` | The platform team | "Listen on port 80 at one address, and accept routes from these namespaces." |
 | `HTTPRoute` | The app team | "For host `demo.kube.internal`, send `/green` to this Service, everything else to that one." |
 
-```mermaid
-flowchart LR
-  client["curl on your machine"] --> ip["10.89.0.200<br/>LoadBalancer Service"]
-  ip --> gw["Gateway web<br/>Envoy, listener :80"]
-  gw --> route["HTTPRoute demo<br/>host + path + header rules"]
-  route -->|"/ (90%)"| blue["Service blue-podinfo"]
-  route -->|"/green, x-colour, 10%"| green["Service green-podinfo"]
-```
-
-A route attaches to a Gateway with `parentRefs`. The Gateway decides whether
-to accept it (`allowedRoutes`), and both objects report the result in their
-`status`. When something doesn't work, the status says why.
+An HTTPRoute attaches to a Gateway with `spec.parentRefs`. The Gateway
+decides whether to accept it (`spec.listeners[].allowedRoutes`), and both
+report the result in their `status`. When something doesn't work, the
+status says why.
 
 ### Hubble
 
@@ -52,78 +56,84 @@ Hubble reads the same eBPF datapath and shows every flow: who talked to whom,
 on what port, whether it was forwarded or dropped, and for HTTP, the method,
 path and status code.
 
-## On EKS
+## 2. On EKS
 
-Cilium can be the CNI on EKS in place of the AWS VPC CNI, with the same Gateway
-API. More commonly the AWS Load Balancer Controller implements Gateway API with
-an ALB. The `Gateway` and `HTTPRoute` objects are the same either way; only the
-`gatewayClassName` changes.
+Cilium can be the CNI on EKS in place of the AWS VPC CNI, with the same
+Gateway API. More commonly the AWS Load Balancer Controller implements
+Gateway API with an ALB. The Gateway and HTTPRoute objects are the same
+either way; only `gatewayClassName` changes.
 
-## Requirements
+## 3. Prerequisites
 
-**In the cluster**
+![Prerequisites: Cilium healthy and GatewayClass cilium accepted, both from bootstrap.sh; kubectl, helm, cilium, hubble, curl, jq, sofka or k9s on your machine](images/01-prerequisites.svg)
 
-- `cilium --context k3d-dev status` is all green.
-- `kubectl --context k3d-dev get gatewayclasses` shows `cilium` with
-  `ACCEPTED True`.
+Both come from `bootstrap.sh`; the tools from [lesson 0](00-tools.md). Check them:
 
-**On your machine**: `kubectl`, `helm`, `cilium`, `hubble`, `curl`, and
-`sofka` or `k9s` ([lesson 0](00-tools.md)).
+```bash
+cilium --context k3d-dev status
+kubectl --context k3d-dev get gatewayclasses
+```
 
-## Look around first
+Expected: every Cilium component OK, and GatewayClass `cilium` `ACCEPTED True`.
+
+## 4. Look around first
 
 What `bootstrap.sh` turned on:
 
-```sh
+```bash
 cilium --context k3d-dev config view | grep -iE 'gateway|kube-proxy|l2'
 ```
 
-The Service table that replaces kube-proxy, from inside a Cilium agent:
+The Service table that replaces kube-proxy, from inside a Cilium agent: each
+ClusterIP and its backends, in an eBPF map instead of iptables.
 
-```sh
+```bash
 kubectl --context k3d-dev -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg service list
 ```
 
 sofka / k9s: `:pods kube-system`, `s` on a `cilium-` pod (not the
 operator), then `cilium-dbg service list`.
 
-Each ClusterIP and its backends, in an eBPF map instead of iptables.
-
 Hubble needs two terminals:
 
-```sh
+```bash
 cilium --context k3d-dev hubble port-forward     # terminal 1, leave running
 hubble observe -f                                 # terminal 2
 ```
 
 `cilium --context k3d-dev hubble ui` opens the service map in a browser.
 
-## Install by hand
+## 5. Configure, by hand
 
-Everything here lives in `~/repos/personal/scratch/01/`. The Gateway files are reused in
-lesson 2.
+| Kind | Name | File or command |
+| --- | --- | --- |
+| Two Helm releases | `blue`, `green` in `demo` | `helm install` |
+| Namespace, Gateway | `gateway`, `web` | `~/repos/personal/scratch/01/gateway.yaml` |
+| HTTPRoute | `demo` in `demo` | `~/repos/personal/scratch/01/route.yaml` |
 
-### 1. Two backends
+### 5.1 Two backends
 
-podinfo is a small web app whose page shows a message, so you can tell which
-release answered:
+**Problem:** routing needs two backends that answer differently.
 
-```sh
+**Change:** two podinfo releases. podinfo's page shows `ui.message`, so each
+response names the release that answered.
+
+```bash
 helm --kube-context k3d-dev install blue oci://ghcr.io/stefanprodan/charts/podinfo \
   --version 6.7.1 -n demo --create-namespace --set ui.message=blue
 helm --kube-context k3d-dev install green oci://ghcr.io/stefanprodan/charts/podinfo \
   --version 6.7.1 -n demo --set ui.message=green
-```
-
-```sh
 kubectl --context k3d-dev get svc -n demo
 ```
 
-`blue-podinfo` and `green-podinfo` on port 9898.
+Expected: Services `blue-podinfo` and `green-podinfo` on port 9898.
 
 sofka / k9s: `:svc demo`
 
-### 2. A Gateway
+### 5.2 A Gateway
+
+**Change:** a Gateway with one HTTP listener that accepts HTTPRoutes from
+every namespace.
 
 **Write `~/repos/personal/scratch/01/gateway.yaml`**
 ```yaml
@@ -149,20 +159,20 @@ spec:
           from: All
 ```
 
-```sh
+```bash
 kubectl --context k3d-dev apply -f ~/repos/personal/scratch/01/gateway.yaml
 kubectl --context k3d-dev get gateways -A -w
+kubectl --context k3d-dev get svc -n gateway
 ```
 
-Wait for `PROGRAMMED True` with an address, usually `10.89.0.200`.
-`kubectl --context k3d-dev get svc -n gateway` shows the LoadBalancer Service
-Cilium created for it.
+Expected: `PROGRAMMED True` with an address, usually `10.89.0.200`, and the
+LoadBalancer Service Cilium created for the Gateway.
 
 sofka / k9s: `:gateways all`, then `:svc gateway`
 
-### 3. A route, one step at a time
+### 5.3 A route: everything to blue
 
-Start with everything to `blue`:
+**Change:** an HTTPRoute for `demo.kube.internal` with one rule.
 
 **Write `~/repos/personal/scratch/01/route.yaml`**
 ```yaml
@@ -183,16 +193,20 @@ spec:
           port: 9898
 ```
 
-```sh
+```bash
 kubectl --context k3d-dev apply -f ~/repos/personal/scratch/01/route.yaml
 curl -s -H 'Host: demo.kube.internal' http://10.89.0.200/ | jq .message
 ```
 
-Then change `~/repos/personal/scratch/01/route.yaml` in three steps, each building on the last.
-Re-apply after each, and predict the answer before you `curl`. New lines sit
-between `# ── new ──` and `# ── end new ──`.
+Expected: `"blue"`.
 
-#### 1. Path: `/green` to green, rewritten to `/`
+The next three steps each build on the last. Re-apply after each, and
+predict the answer before running `curl`.
+
+### 5.4 Path: `/green` to green, rewritten to `/`
+
+**Change:** a rule matching `PathPrefix /green`, with a `URLRewrite` filter.
+Without the filter, podinfo gets `/green`, which it doesn't serve.
 
 **Replace `~/repos/personal/scratch/01/route.yaml`**
 
@@ -249,14 +263,16 @@ spec:
           port: 9898
 ```
 
-```sh
+```bash
 kubectl --context k3d-dev apply -f ~/repos/personal/scratch/01/route.yaml
 curl -s -H 'Host: demo.kube.internal' http://10.89.0.200/green | jq .message
 ```
 
-Without the filter, podinfo gets `/green`, which it doesn't serve.
+Expected: `"green"`.
 
-#### 2. Header: `x-colour: green` to green
+### 5.5 Header: `x-colour: green` to green
+
+**Change:** a rule matching a request header.
 
 **Replace `~/repos/personal/scratch/01/route.yaml`**
 
@@ -333,12 +349,16 @@ spec:
           port: 9898
 ```
 
-```sh
+```bash
 kubectl --context k3d-dev apply -f ~/repos/personal/scratch/01/route.yaml
 curl -s -H 'Host: demo.kube.internal' -H 'x-colour: green' http://10.89.0.200/ | jq .message
 ```
 
-#### 3. Weights: 90/10 split on the catch-all
+Expected: `"green"`.
+
+### 5.6 Weights: 90/10 split on the catch-all
+
+**Change:** two weighted `backendRefs` on the last rule.
 
 **Replace `~/repos/personal/scratch/01/route.yaml`**
 
@@ -426,49 +446,61 @@ spec:
           # ── end new ──
 ```
 
-```sh
+```bash
 kubectl --context k3d-dev apply -f ~/repos/personal/scratch/01/route.yaml
 for i in $(seq 50); do
   curl -s -H 'Host: demo.kube.internal' http://10.89.0.200/ | jq -r .message
 done | sort | uniq -c
 ```
 
-Watch the requests in `hubble observe -f`. The source shows as `(ingress)`:
-that's Cilium's Envoy, not your machine.
+Expected: roughly 45 `blue` and 5 `green`.
 
-When a `curl` surprises you, read the route's conditions under each parent
-Gateway, and its rules:
+## 6. Verify
 
-```sh
+When a `curl` surprises you, read the HTTPRoute's conditions under each
+parent Gateway, and its rules:
+
+```bash
 kubectl --context k3d-dev -n demo describe httproute demo
 kubectl --context k3d-dev -n demo get httproute demo -o yaml
 ```
 
+Expected: `Accepted True` and `ResolvedRefs True` under parent `gateway/web`.
+
 sofka / k9s: `:httproutes demo`, `d` for conditions, `y` for the YAML.
 sofka also lists the matched paths in its `ROUTES` column.
 
-### 4. Clean up
+In `hubble observe -f`, the requests' source shows as `(ingress)`: that's
+Cilium's Envoy, not your machine.
 
-```sh
+## 7. Clean up
+
+```bash
 kubectl --context k3d-dev delete -f ~/repos/personal/scratch/01/route.yaml -f ~/repos/personal/scratch/01/gateway.yaml
 helm --kube-context k3d-dev uninstall -n demo blue green
 kubectl --context k3d-dev delete namespace demo
 ```
 
-Keep `~/repos/personal/scratch/01/gateway.yaml`: it becomes Flux's first object in lesson 2.
+Keep `~/repos/personal/scratch/01/gateway.yaml`: it becomes Flux's first
+object in lesson 2.
 
-## Install with Flux
+## 8. Troubleshooting
 
-Not yet: [lesson 2](02-flux.md) installs Flux and puts this Gateway in Git.
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `curl` gets a 404 | The HTTPRoute didn't attach, or `curl` sent no `Host` header, so no route matches | Send `-H 'Host: demo.kube.internal'`; read the route's status under each parent Gateway with `describe`. sofka's `X` doesn't read route status. |
+| The wrong rule answers | Precedence isn't file order: the longest path match wins, then the rule with the most header matches | Make the matches exclusive; two rules matching one request is legal and confusing |
+| `/green` returns 404 from podinfo | No `URLRewrite`, so podinfo gets `/green` | Keep the filter from step 5.4 |
+| `kubectl --context k3d-dev get gatewayclasses` is empty | Cilium only enables Gateway API if its CRDs existed when the operator started | See the repo README's Troubleshooting table |
 
-## Exercises
+## 9. Exercises
 
-1. Explain each condition on the route (`describe`, or `d`): `Accepted` and
-   `ResolvedRefs`.
-2. Break it on purpose: set the route's `parentRefs` namespace to `default`.
-   `curl` gets a 404; find the reason in the route's status.
-3. Change the Gateway's `allowedRoutes` to `from: Same`. Which status changes,
-   the Gateway's or the route's?
+1. Explain each condition on the HTTPRoute (`describe`, or `d`): `Accepted`
+   and `ResolvedRefs`.
+2. Break it on purpose: set the HTTPRoute's `parentRefs` namespace to
+   `default`. `curl` gets a 404; find the reason in the route's status.
+3. Change the Gateway's `allowedRoutes` to `from: Same`. Which status
+   changes, the Gateway's or the HTTPRoute's?
 4. Filter Hubble to one backend:
    `hubble observe -f --to-namespace demo --protocol http`.
 5. Point a route in `demo` at a Service in another namespace. It fails with
@@ -479,23 +511,17 @@ Not yet: [lesson 2](02-flux.md) installs Flux and puts this Gateway in Git.
    Hubble shows no drop. Allow `fromEntities: [ingress]` to fix it, and work
    out why a plain `NetworkPolicy` can't.
 
-## Where it gets hard
+## 10. Summary
 
-- A route that doesn't attach shows nothing in `curl`, only a 404. The reason
-  is always in the route's status, under each parent Gateway: `describe`
-  shows it. sofka's Explain (`X`, [lesson 0](00-tools.md)) doesn't read route
-  status.
-- `curl` without the `Host` header gets a 404 from Envoy: no route matches.
-- Rule precedence isn't file order. The longest path match wins, then the
-  rule with the most header matches. Two rules matching the same request is
-  legal and confusing.
-- Cilium only enables Gateway API if its CRDs existed when the operator
-  started. If `kubectl --context k3d-dev get gatewayclasses` is
-  empty, see the repo README's
-  Troubleshooting table.
+- Cilium is the CNI, the Service load balancer, the LoadBalancer IP pool and
+  the Gateway API implementation.
+- A Gateway owns the address and listeners; an HTTPRoute owns host, path,
+  header and weight rules; both report attachment in `status`.
+- Hubble shows each request's path through the datapath.
+- [Lesson 2](02-flux.md) installs Flux and puts this Gateway in Git.
 
-## Links
+**Further reading**
 
-- <https://gateway-api.sigs.k8s.io/guides/http-routing/>
-- <https://docs.cilium.io/en/stable/network/servicemesh/gateway-api/gateway-api/>
-- <https://docs.cilium.io/en/stable/observability/hubble/>
+- [Gateway API: HTTP routing guide](https://gateway-api.sigs.k8s.io/guides/http-routing/)
+- [Cilium Gateway API support](https://docs.cilium.io/en/stable/network/servicemesh/gateway-api/gateway-api/)
+- [Hubble observability](https://docs.cilium.io/en/stable/observability/hubble/)

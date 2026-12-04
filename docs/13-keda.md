@@ -1,21 +1,28 @@
 # 13. Event-driven scaling with KEDA
 
-> You end up with: the shop's `accounting` consumer scaling out when Kafka lag
-> builds up and back in when it clears, instead of on CPU.
-
 Run everything from the repo root; every path is relative to it:
 
-```sh
+```bash
 cd ~/repos/personal/kube_local
 ```
 
-## What it is
+## What we're building
 
-The Horizontal Pod Autoscaler scales on metrics the cluster already has,
-usually CPU. A queue worker's real signal is how much work is waiting, which
-lives outside Kubernetes. **KEDA** bridges that: it reads event sources
-(Kafka lag, SQS depth, a Prometheus query, a cron schedule) and feeds them to
-an HPA it manages for you.
+The shop's `accounting` consumer scaling out when Kafka lag builds up and
+back in when it clears, instead of on CPU.
+
+**Scale a consumer on the work waiting for it, not on its CPU.**
+
+**Why:** a queue worker's real signal is how much work is waiting. CPU says
+little about it, and that signal lives outside Kubernetes.
+
+![checkout produces to Kafka topic orders, accounting consumes, ScaledObject accounting reads the lag, KEDA feeds it to HPA keda-hpa-accounting, accounting scales from 1 to 3](images/13-keda.svg)
+
+## 1. Concepts
+
+The HorizontalPodAutoscaler scales on metrics the cluster already has,
+usually CPU. **KEDA** reads event sources (Kafka lag, SQS depth, a
+Prometheus query, a cron schedule) and feeds them to an HPA it manages.
 
 | Piece | Does |
 | --- | --- |
@@ -24,61 +31,61 @@ an HPA it manages for you.
 | keda-operator | Creates and owns the HPA, and scales between 0 and 1 itself |
 | keda-operator-metrics-apiserver | Serves the trigger values to the HPA through the external metrics API |
 
-```mermaid
-flowchart LR
-  checkout["checkout"] -->|"produce"| topic["Kafka topic orders"]
-  topic -->|"consume, group accounting"| acc["Deployment accounting"]
-  so["ScaledObject accounting"] --> op["keda-operator"]
-  op -->|"read lag"| topic
-  op -->|"creates"| hpa["HPA keda-hpa-accounting"]
-  ms["metrics apiserver"] -->|"lag as external metric"| hpa
-  hpa -->|"replicas"| acc
-```
-
 The split matters: the HPA does 1 to N; only KEDA can go to and from 0,
 because an HPA can't scale something with no pods to measure.
 
-## On EKS
+## 2. On EKS
 
-KEDA on SQS queue depth or MSK consumer lag is the standard pattern for queue
-workers, with the scaler authenticating through an IAM role
-(`TriggerAuthentication` with `podIdentity`).
+KEDA on SQS queue depth or MSK consumer lag is the standard pattern for
+queue workers, with the scaler authenticating through an IAM role (a
+TriggerAuthentication with `podIdentity`).
 
-## Requirements
+## 3. Prerequisites
 
-**In the cluster**: the OpenTelemetry Demo in `otel-demo` (lesson 11), and
-`metrics-server` (k3s ships it; `kubectl --context k3d-dev top nodes` works).
+![Prerequisites: the OpenTelemetry Demo (lesson 11) and metrics-server from k3s; kubectl, helm, flux, sofka or k9s](images/13-prerequisites.svg)
 
-**On your machine**: `kubectl`, `helm`, `flux`, and `sofka`
-or `k9s` ([lesson 0](00-tools.md)).
+From [lesson 11](11-otel-demo.md) and k3s; tools from [lesson 0](00-tools.md). Check them:
 
-## By hand, for comparison
+```bash
+kubectl --context k3d-dev get deploy accounting kafka -n otel-demo
+kubectl --context k3d-dev top nodes
+```
+
+Expected: both Deployments ready, and CPU and memory for every node.
+
+## 4. By hand, for comparison
 
 > [!NOTE]
 > Read this, don't run it. Flux does the same from Git below.
 
 **Example only: don't run it**
-```sh
+```bash
 helm --kube-context k3d-dev upgrade --install keda keda --repo https://kedacore.github.io/charts \
   --version 2.21.0 -n keda --create-namespace
 kubectl --context k3d-dev apply -f scaledobject.yaml
 ```
 
-## Install with Flux
+## 5. Configure and deploy
 
-| Kind | Name | File |
-| --- | --- | --- |
-| Namespace | `keda` | `infrastructure/base/keda/namespace.yaml` |
-| HelmRepository | `kedacore` | `infrastructure/base/keda/source.yaml` |
-| HelmRelease | `keda` | `infrastructure/base/keda/release.yaml` |
-| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: `keda` |
-| ScaledObject | `otel-demo/accounting` | `apps/base/otel-demo/scaledobject.yaml` |
+| Kind | Name | File | Change |
+| --- | --- | --- | --- |
+| Namespace | `keda` | `infrastructure/base/keda/namespace.yaml` | New |
+| HelmRepository | `kedacore` | `infrastructure/base/keda/source.yaml` | New |
+| HelmRelease | `keda` | `infrastructure/base/keda/release.yaml` | New |
+| Alert | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml` | Adds `keda` |
+| ScaledObject | `otel-demo/accounting` | `apps/base/otel-demo/scaledobject.yaml` | New |
 
 No values ConfigMaps: KEDA's defaults are fine.
 
-### 1. KEDA
+> [!IMPORTANT]
+> Two commits. Kustomization `apps-base` can't apply a ScaledObject until
+> KEDA's CRDs exist, and nothing else in `apps-base` applies meanwhile.
 
-```sh
+### 5.1 KEDA
+
+**Change:** the chart, with its defaults.
+
+```bash
 mkdir -p infrastructure/base/keda
 ```
 
@@ -221,10 +228,9 @@ spec:
     # ── end new ──
 ```
 
-Push it first: `apps-base` can't apply a ScaledObject until KEDA's CRDs
-exist, and nothing else in `apps-base` applies meanwhile.
+Commit it and wait for Ready:
 
-```sh
+```bash
 git pull
 git add infrastructure/
 git commit -m "KEDA with Flux"
@@ -233,22 +239,27 @@ flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmreleases -n keda -w
 ```
 
-### 2. The consumer and its topic
+### 5.2 Look at the consumer and its topic
 
-The Kafka tools live in `/opt/kafka/bin`, which isn't on the image's PATH:
+Nothing to change: the ScaledObject needs the topic, the consumer group and
+the partition count. The Kafka tools live in `/opt/kafka/bin`, which isn't
+on the image's PATH:
 
-```sh
+```bash
 kubectl --context k3d-dev -n otel-demo exec deploy/kafka -- \
   /opt/kafka/bin/kafka-topics.sh --describe --topic orders --bootstrap-server localhost:9092
 kubectl --context k3d-dev -n otel-demo exec deploy/kafka -- \
   /opt/kafka/bin/kafka-consumer-groups.sh --describe --group accounting --bootstrap-server localhost:9092
 ```
 
-Note the partition count; step 2 below goes past it.
+Note the partition count; one experiment goes past it.
 
 sofka / k9s: `:pods otel-demo`, `s` on `kafka`.
 
-### 3. The ScaledObject
+### 5.3 The ScaledObject
+
+**Change:** scale Deployment `accounting` between 1 and 3 replicas on the
+`accounting` group's lag on `orders`.
 
 **Write `apps/base/otel-demo/scaledobject.yaml`**
 ```yaml
@@ -273,25 +284,37 @@ spec:
         lagThreshold: "10"
 ```
 
-```sh
+| Field | Why |
+| --- | --- |
+| `spec.scaleTargetRef.name` | The Deployment to scale |
+| `spec.cooldownPeriod` | Seconds after the last active trigger before scaling to `minReplicaCount` |
+| `triggers[kafka].metadata.lagThreshold` | Target lag per replica: the HPA aims for this |
+
+```bash
 git pull
 git add apps/base/otel-demo/scaledobject.yaml
 git commit -m "Scale accounting on Kafka lag"
 git push
 flux --context k3d-dev reconcile kustomization apps-base --with-source
+```
+
+## 6. Verify
+
+```bash
 kubectl --context k3d-dev get scaledobjects,hpa -n otel-demo
 ```
 
-KEDA created `keda-hpa-accounting` from it.
+Expected: ScaledObject `accounting` `READY True`, and an HPA
+`keda-hpa-accounting` that KEDA created from it.
 
 sofka / k9s: `:scaledobjects otel-demo`, then `:hpa otel-demo`. sofka
 extra ([lesson 0](00-tools.md)): `X` on the ScaledObject if it isn't ready.
 
-## Iterate
+## 7. Experiment
 
 Keep these running, each in its own terminal:
 
-```sh
+```bash
 kubectl --context k3d-dev -n otel-demo get hpa keda-hpa-accounting -w   # terminal 1
 kubectl --context k3d-dev -n keda logs deploy/keda-operator -f          # terminal 2
 ```
@@ -300,49 +323,54 @@ sofka / k9s: `:hpa otel-demo`; `:pods keda`, `l` on `keda-operator`.
 sofka extras: `T` on `accounting` timestamps each replica change, and
 `ctrl-z` in the logs leaves only the errors.
 
-| Try | Then look at |
+Load, from the shop's UIs; nothing in Git:
+
+| Try | Result |
 | --- | --- |
 | Raise the users at `/loadgen/`, or turn on `kafkaQueueProblems` in `/feature/` | The HPA's current value climbs past the target, and `accounting` scales out |
 | Drop the load the same way | Scale-in after `cooldownPeriod` plus the HPA's own stabilisation |
 
-### Changes worth knowing
+Each row below is one commit to `apps/base/otel-demo/scaledobject.yaml`,
+with the load up, then its revert. Try any you like.
 
-Each row is one commit, then its revert. What happens is the point; try any you like.
-
-Every row changes the ScaledObject in `apps/base/otel-demo/scaledobject.yaml`, with
-the load up.
-
-| Change | What happens |
+| Change | Result |
 | --- | --- |
-| `lagThreshold: "2"` (from `"10"`) | Scales out much sooner. |
-| `maxReplicaCount: 6` (from 3) | Consumers past the partition count get no partition, so lag falls no faster. |
-| `minReplicaCount: 0` (from 1) | Zero when idle. KEDA, not the HPA, takes it from 0 to 1; meanwhile orders wait in Kafka. |
+| `lagThreshold: "2"` (from `"10"`) | Scales out much sooner |
+| `maxReplicaCount: 6` (from 3) | Consumers past the partition count get no partition, so lag falls no faster |
+| `minReplicaCount: 0` (from 1) | Zero when idle. KEDA, not the HPA, takes it from 0 to 1; meanwhile orders wait in Kafka |
 
-## Exercises
+## 8. Troubleshooting
 
-1. Explain the numbers in `describe hpa` (or `d`): target, current, and how KEDA turned
-   lag into them.
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Replicas flap between two values | helm-controller's drift detection and KEDA both set replicas | Ignore `/spec/replicas` for Deployments in the HelmRelease's `spec.driftDetection` ([lesson 10](10-flagger.md) step 5.5) |
+| Two HPAs fight over `accounting` | An HPA of your own for the same Deployment | Delete it; KEDA owns the HPA |
+| More replicas, lag no lower | Consumers beyond the partition count get no partition | Keep `maxReplicaCount` at or below the partition count |
+| ScaledObject not ready, nothing scales | Wrong `bootstrapServers` or `consumerGroup`; it doesn't fail loudly | sofka's `X` on the ScaledObject shows its Ready message; the reason is in keda-operator's logs |
+| `apps-base` stuck after the ScaledObject commit | KEDA's CRDs aren't installed yet | Commit KEDA first, wait for Ready |
+
+## 9. Exercises
+
+1. Explain the numbers in `describe hpa` (or `d`): target, current, and how
+   KEDA turned lag into them.
 2. Add a second trigger, `cron`, holding 2 replicas during "business hours".
    KEDA takes the maximum of all triggers.
-3. Watch `accounting` scale while Chaos Mesh (lesson 16) kills its pods.
+3. Watch `accounting` scale while Chaos Mesh ([lesson 16](16-chaos.md))
+   kills its pods.
 4. Harder: the same scaling from a `prometheus` trigger on the demo's own
    Kafka metrics instead of the `kafka` scaler, and compare how quickly each
    reacts.
 
-## Where it gets hard
+## 10. Summary
 
-- Flux and KEDA both want to set replicas. If the demo's HelmRelease has drift
-  detection on, ignore `/spec/replicas` for Deployments (lesson 10), or they
-  fight.
-- Don't add your own HPA for the same Deployment; KEDA owns it.
-- Consumers beyond the partition count do nothing.
-- A wrong `bootstrapServers` or `consumerGroup` doesn't fail loudly: the
-  ScaledObject goes not-ready and the reason is in the keda-operator's logs.
-  sofka's `X` on the ScaledObject ([lesson 0](00-tools.md)) shows its `Ready` message first, which is
-  often enough.
+- A ScaledObject turns an event source into an HPA that keda-operator owns.
+- The `kafka` scaler scales on consumer-group lag; partitions cap useful
+  replicas.
+- Only KEDA scales to and from zero.
+- [Lesson 14](14-karpenter.md) adds nodes when pods don't fit.
 
-## Links
+**Further reading**
 
-- <https://keda.sh/docs/latest/concepts/scaling-deployments/>
-- <https://keda.sh/docs/latest/scalers/apache-kafka/>
-- <https://fluxcd.io/flux/components/helm/helmreleases/#drift-detection>
+- [KEDA: scaling Deployments](https://keda.sh/docs/latest/concepts/scaling-deployments/)
+- [KEDA Apache Kafka scaler](https://keda.sh/docs/latest/scalers/apache-kafka/)
+- [Flux HelmRelease drift detection](https://fluxcd.io/flux/components/helm/helmreleases/#drift-detection)

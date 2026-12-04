@@ -1,99 +1,108 @@
 # 4. cert-manager and HTTPS
 
-> You end up with: an HTTPS listener on the Gateway, a certificate for
-> `*.kube.internal` renewed automatically, and Zen showing a padlock.
-
 Run everything from the repo root; every path is relative to it:
 
-```sh
+```bash
 cd ~/repos/personal/kube_local
 ```
 
-## What it is
+## What we're building
+
+An HTTPS listener on the Gateway, a certificate for `*.kube.internal`
+renewed automatically, plain HTTP redirected to HTTPS, and Zen showing a
+padlock.
+
+**One annotation on the Gateway, and every route gets HTTPS your browser trusts.**
+
+**Why:** every UI from here on (Flux, Grafana, the shop) is served over
+HTTPS from one wildcard certificate, signed by a CA your machine trusts.
+
+![Gateway web annotated with the cluster issuer, cert-manager creates a Certificate, ClusterIssuer local-ca signs it, Secret wildcard-tls is served, Zen trusts it](images/04-cert-manager.svg)
+
+## 1. Concepts
 
 cert-manager is a controller that gets certificates and keeps them renewed.
-You describe the certificate you want; it asks an issuer to sign it and stores
-the result in a Secret.
+A Certificate describes what you want; cert-manager asks an issuer to sign
+it and stores the result in a Secret.
 
 | Kind | Says |
 | --- | --- |
-| `ClusterIssuer` / `Issuer` | Who signs. A CA key pair, Let's Encrypt (ACME), Vault, AWS Private CA. Cluster-wide or one namespace. |
+| `ClusterIssuer` / `Issuer` | Who signs: a CA key pair, Let's Encrypt (ACME), Vault, AWS Private CA. Cluster-wide or one namespace. |
 | `Certificate` | What you want: DNS names, lifetime, which issuer, which Secret to write. |
-| `CertificateRequest` | One signing attempt. cert-manager makes these; you read them when something fails. |
+| `CertificateRequest` | One signing attempt. cert-manager makes these; read them when something fails. |
 | Secret (`kubernetes.io/tls`) | The result: `tls.crt` and `tls.key`, renewed before expiry. |
 
-With Gateway API support on, you don't even write the `Certificate`:
-cert-manager watches Gateways with a `cert-manager.io/cluster-issuer`
-annotation and creates one per HTTPS listener.
+With Gateway API support on, no Certificate needs writing: cert-manager
+watches Gateways with a `cert-manager.io/cluster-issuer` annotation and
+creates one per HTTPS listener with a `hostname`.
 
-```mermaid
-flowchart LR
-  gw["Gateway web<br/>HTTPS listener *.kube.internal<br/>annotation: cluster-issuer local-ca"] --> cm["cert-manager"]
-  cm --> cert["Certificate"]
-  cert --> iss["ClusterIssuer local-ca"]
-  iss --> ca["Secret local-ca<br/>your mkcert CA"]
-  cm --> tls["Secret wildcard-tls<br/>tls.crt, tls.key"]
-  tls --> gw
-```
+### A private CA
 
-### You don't need to own a CA
-
-Public CAs won't issue for `.internal`, so you make a private one. A CA is just
+Public CAs won't issue for `.internal`, so this uses a private one. A CA is
 a key pair your machine is told to trust. mkcert creates one on your machine;
 cert-manager signs every certificate with it. The CA outlives cluster
-rebuilds, so you trust it once.
+rebuilds, so it's trusted once.
 
 > [!WARNING]
 > Whoever holds the CA key can mint a certificate for any site your machine
 > will believe. Never put `rootCA-key.pem` in Git unencrypted.
 
-## On EKS
+## 2. On EKS
 
-The same chart and values, with a `ClusterIssuer` for Let's Encrypt using
+The same chart and values, with a ClusterIssuer for Let's Encrypt using
 Route53 DNS-01 (authenticated with an IAM role), or AWS Private CA. Or skip
 cert-manager and terminate TLS on the load balancer with ACM.
 
-## Requirements
+## 3. Prerequisites
 
-**In the cluster**: Flux and ExternalDNS (lesson 3), so names resolve.
+![Prerequisites: Flux and ExternalDNS with names resolving (lesson 3); mkcert, /usr/bin/trust, openssl, kubectl, helm, flux, curl, jq, Zen, sofka or k9s](images/04-prerequisites.svg)
 
-**On your machine**: `mkcert`, `/usr/bin/trust`, `openssl`, `kubectl`,
-`helm`, `flux`, `curl`, Zen, and `sofka` or `k9s` ([lesson 0](00-tools.md)).
+From [lesson 3](03-external-dns.md); tools from [lesson 0](00-tools.md). Check names resolve:
 
-## Trust the CA on Bazzite 45
+```bash
+dig +short podinfo.kube.internal
+```
 
-This is once per machine, not per cluster. There are three trust stores here,
-and each needs the CA:
+Expected: `10.89.0.200`.
 
-| Store | Used by | How |
-| --- | --- | --- |
-| System (`/etc/pki/ca-trust`) | `/usr/bin/curl`, Podman, most system tools | `mkcert -install` |
-| Homebrew bundle | brew's `curl` (first on your PATH), brew's OpenSSL | `brew postinstall ca-certificates` |
-| Zen's profile | Zen | Import in settings |
+### Trust the CA, once per machine
 
-1. `mkcert -install`. It asks for sudo, writes the CA into
-   `/etc/pki/ca-trust/source/anchors/` and runs `update-ca-trust`. It warns
-   that Firefox can't be configured; Zen is below.
-2. Check: `/usr/bin/trust list | grep -i -A2 mkcert`.
-3. Brew's bundle copies the system store only when it's installed, so rebuild
-   it: `brew postinstall ca-certificates`.
-4. Zen is a Flatpak that can only see `~/Downloads`:
-   `cp "$(mkcert -CAROOT)/rootCA.pem" ~/Downloads/kube-local-ca.pem`.
-5. In Zen: `about:preferences#privacy` > Certificates > View Certificates >
-   Authorities > Import. Tick "Trust this CA to identify websites". Zen has two
-   profiles here; do each one you use.
-6. `rm ~/Downloads/kube-local-ca.pem`.
+![Three trust stores each need the CA: the system store at /etc/pki/ca-trust (step 1), Homebrew's bundle (step 2) and Zen's profile (steps 3 to 5)](images/04-trust-stores.svg)
 
-## By hand, for comparison
+1. Install the CA into the system store. It asks for sudo, writes the CA
+   into `/etc/pki/ca-trust/source/anchors/` and runs `update-ca-trust`. It
+   warns that Firefox can't be configured; Zen is step 4.
+   ```bash
+   mkcert -install
+   /usr/bin/trust list | grep -i -A2 mkcert
+   ```
+2. Brew's bundle copies the system store only when it's installed, so
+   rebuild it:
+   ```bash
+   brew postinstall ca-certificates
+   ```
+3. Zen is a Flatpak that can only see `~/Downloads`:
+   ```bash
+   cp "$(mkcert -CAROOT)/rootCA.pem" ~/Downloads/kube-local-ca.pem
+   ```
+4. In Zen: `about:preferences#privacy` > Certificates > View Certificates >
+   Authorities > Import. Tick "Trust this CA to identify websites". Do each
+   Zen profile you use.
+5. Remove the copy:
+   ```bash
+   rm ~/Downloads/kube-local-ca.pem
+   ```
+
+## 4. By hand, for comparison
 
 > [!NOTE]
 > Read this, don't run it. Flux does the same from Git below.
 
-By hand, cert-manager is one `helm` command, then a `ClusterIssuer` applied
+By hand, cert-manager is one `helm` command, then a ClusterIssuer applied
 once the chart's CRDs exist:
 
 **Example only: don't run it**
-```sh
+```bash
 helm --kube-context k3d-dev upgrade --install cert-manager oci://quay.io/jetstack/charts/cert-manager \
   --version v1.21.2 -n cert-manager --create-namespace -f values-base.yaml
 kubectl --context k3d-dev apply -f cluster-issuer.yaml
@@ -101,7 +110,7 @@ kubectl --context k3d-dev apply -f cluster-issuer.yaml
 
 That ordering, chart before issuer, is what Flux needs a separate layer for.
 
-## Install with Flux
+## 5. Configure
 
 | Kind | Name | File |
 | --- | --- | --- |
@@ -109,18 +118,24 @@ That ordering, chart before issuer, is what Flux needs a separate layer for.
 | OCIRepository | `cert-manager` | `infrastructure/base/cert-manager/source.yaml` |
 | HelmRelease | `cert-manager` | `infrastructure/base/cert-manager/release.yaml` |
 | ConfigMap | `cert-manager-values-base` | `infrastructure/base/cert-manager/values.yaml` |
-| Secret | `local-ca` | By hand; lesson 5 puts it in Git encrypted |
+| Secret | `local-ca` | By hand; [lesson 5](05-sops.md) puts it in Git encrypted |
 | Kustomization | `infra-dev-config` | `clusters/dev/infrastructure.yaml` |
-| ClusterIssuer | `local-ca` | `infrastructure/dev-config/cert-manager/cluster-issuer.yaml` |
 | Variable `CLUSTER_ISSUER` | on `infra-base` | `clusters/dev/infrastructure.yaml` |
+| ClusterIssuer | `local-ca` | `infrastructure/dev-config/cert-manager/cluster-issuer.yaml` |
 | Gateway, extended | `gateway/web` | `infrastructure/base/gateway/gateway.yaml` |
+| HTTPRoute | `gateway/https-redirect` | `infrastructure/base/gateway/redirect.yaml` |
+| HTTPRoute, changed | `podinfo/podinfo` | `apps/base/podinfo/route.yaml` |
 
-### 1. The chart
+### 5.1 The chart, first
 
-Nothing about it is k3d-specific, so it's all in `base/` and the HelmRelease
-reads only the base ConfigMap.
+**Problem:** the CA Secret in 5.2 needs the `cert-manager` namespace, and
+the ClusterIssuer in 5.4 needs the chart's CRDs.
 
-```sh
+**Change:** the chart, committed on its own. Nothing about it is
+k3d-specific, so it's all in `base/` and the HelmRelease reads only the base
+ConfigMap.
+
+```bash
 mkdir -p infrastructure/base/cert-manager
 ```
 
@@ -189,7 +204,12 @@ data:
       enableGatewayAPI: true
 ```
 
-```sh
+| Value | Why |
+| --- | --- |
+| `crds.enabled` | The chart installs and upgrades cert-manager's CRDs |
+| `config.enableGatewayAPI` | cert-manager watches Gateways; without it, no Certificate and no error |
+
+```bash
 git add infrastructure/
 git commit -m "cert-manager with Flux"
 git push
@@ -197,23 +217,28 @@ flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmreleases -n cert-manager -w
 ```
 
-### 2. The CA Secret
+### 5.2 The CA Secret
 
-The CA key can't go in Git in plain text, so this stays by hand until lesson 5
-encrypts it. The namespace now exists from Git:
+**Problem:** the CA key can't go in Git in plain text until
+[lesson 5](05-sops.md) encrypts it.
 
-```sh
+**Change:** a TLS Secret from mkcert's CA, by hand, in the namespace Git
+just made.
+
+```bash
 kubectl --context k3d-dev -n cert-manager create secret tls local-ca \
   --cert="$(mkcert -CAROOT)/rootCA.pem" --key="$(mkcert -CAROOT)/rootCA-key.pem"
 ```
 
-### 3. A layer for objects that need a chart's CRDs, and the issuer's name
+### 5.3 A layer for objects that need a chart's CRDs
 
-The `ClusterIssuer` kind only exists once the chart is installed. In
-`infra-dev` it would fail, and block the ConfigMaps other charts are waiting
-for. So add a third layer. The issuer itself is this cluster's (EKS would use
-ACME), so the Gateway in base names it through a new variable,
-`CLUSTER_ISSUER`:
+**Problem:** the ClusterIssuer kind only exists once the chart is installed.
+In `infra-dev` it would fail, and block the ConfigMaps other charts wait
+for. And the issuer is this cluster's (EKS would use ACME), but the Gateway
+that names it is in base.
+
+**Change:** a third Kustomization, `infra-dev-config`, after `infra-dev`;
+and a variable `CLUSTER_ISSUER` on `infra-base` for the Gateway.
 
 **Replace `clusters/dev/infrastructure.yaml`**
 
@@ -314,10 +339,13 @@ spec:
 # ── end new ──
 ```
 
-The issuer. A `ClusterIssuer` reads its Secret from cert-manager's own
-namespace:
+### 5.4 The ClusterIssuer
 
-```sh
+**Change:** a CA issuer named `local-ca`. A ClusterIssuer reads its Secret
+from cert-manager's own namespace, so `spec.ca.secretName` is the Secret
+from 5.2.
+
+```bash
 mkdir -p infrastructure/dev-config/cert-manager
 ```
 
@@ -333,10 +361,11 @@ spec:
     secretName: local-ca
 ```
 
-### 4. HTTPS on the Gateway
+### 5.5 HTTPS on the Gateway
 
-It stays in base: every cluster has an HTTPS Gateway. The hostname and issuer
-are the cluster's, so they're variables.
+**Change:** the issuer annotation and an `https` listener. It stays in base:
+every cluster has an HTTPS Gateway. The hostname and issuer are the
+cluster's, so they're variables.
 
 **Replace `infrastructure/base/gateway/gateway.yaml`**
 
@@ -405,94 +434,21 @@ spec:
     # ── end new ──
 ```
 
-The Secret `wildcard-tls` doesn't exist yet; cert-manager creates it
-from the listener.
-
-### 5. Push and check
-
-```sh
-git add clusters/ infrastructure/
-git commit -m "HTTPS on the Gateway"
-git push
-flux --context k3d-dev reconcile kustomization flux-system --with-source
-kubectl --context k3d-dev get clusterissuers
-kubectl --context k3d-dev get certificates -n gateway -w
-```
-
-```sh
-curl -s https://podinfo.kube.internal/ | jq .message
-```
-
-Then open <https://podinfo.kube.internal/> in Zen. sofka / k9s:
-`:clusterissuers`, then `:certificates gateway`.
-
-## Iterate
-
-A throwaway Certificate, in Git like everything else, removed at the end. It
-needs cert-manager's CRDs, so it goes in `infra-dev-config`. New or changed
-lines sit between `# ── new ──` and `# ── end new ──`.
-
-**Write `infrastructure/dev-config/cert-manager/test-certificate.yaml`**
-```yaml
-# infrastructure/dev-config/cert-manager/test-certificate.yaml
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: test
-  namespace: default
-spec:
-  secretName: test-tls
-  dnsNames: [test.kube.internal]
-  duration: 24h
-  renewBefore: 1h
-  issuerRef:
-    kind: ClusterIssuer
-    name: local-ca
-```
-
-```sh
-git add infrastructure/dev-config/cert-manager/test-certificate.yaml
-git commit -m "cert-manager: test certificate"
-git push
-flux --context k3d-dev reconcile kustomization infra-dev-config --with-source
-kubectl --context k3d-dev -n default get secret test-tls -o jsonpath='{.data.tls\.crt}' \
-  | base64 -d | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
-```
-
-sofka / k9s: `:secrets default`, `x` on `test-tls`
-
-### Changes worth knowing
-
-Each row is one commit, then its revert. What happens is the point; try any you like.
-
-| Change to the test Certificate | What happens |
+| Field | Why |
 | --- | --- |
-| `dnsNames: [test.kube.internal, a.kube.internal]` | Reissued. `openssl x509 -noout -ext subjectAltName` on `tls.crt` shows both. |
-| `issuerRef.name: nope` | Flux applies it and reports Ready; cert-manager waits, and `describe certificate test` says the issuer isn't found. Flux's Ready says nothing about cert-manager's. |
-| `duration: 1h`, `renewBefore: 59m` | A new CertificateRequest every minute or so. |
-| `kubectl --context k3d-dev -n default delete secret test-tls`, no commit | cert-manager issues it again: it owns the Secret, Flux doesn't. |
+| `metadata.annotations` `cert-manager.io/cluster-issuer` | cert-manager creates a Certificate for this Gateway, signed by this issuer |
+| `listeners[https].hostname` | The Certificate's DNS name; cert-manager ignores listeners without one |
+| `tls.certificateRefs` `wildcard-tls` | The Secret cert-manager writes; it doesn't exist until then |
 
-### 1. Remove it
+### 5.6 Redirect HTTP to HTTPS
 
-```sh
-git rm infrastructure/dev-config/cert-manager/test-certificate.yaml
-git commit -m "cert-manager: drop the test certificate"
-git push
-flux --context k3d-dev reconcile kustomization infra-dev-config --with-source
-kubectl --context k3d-dev -n default get certificates
-kubectl --context k3d-dev -n default delete secret test-tls
-```
+**Problem:** the `http` listener still serves every route in plain text.
 
-`prune` deletes the Certificate. cert-manager leaves the Secret it issued
-behind, so delete that last one by hand.
-
-### 2. Redirect HTTP to HTTPS
-
-The `http` listener still serves every route in plain text. One HTTPRoute
-on it, for `*.${CLUSTER_DOMAIN}`, answers everything with a `301` to HTTPS.
-But a route without `sectionName` attaches to both listeners, and its exact
-hostname beats the redirect's wildcard on `http`. So every app route pins
-`sectionName: https`, here and in every later lesson.
+**Change:** one HTTPRoute on `http` for `*.${CLUSTER_DOMAIN}` that answers
+everything with a `301` to HTTPS. A route without `sectionName` attaches to
+both listeners, and its exact hostname beats the redirect's wildcard on
+`http`. So every app route pins `sectionName: https`, here and in every
+later lesson.
 
 **Write `infrastructure/base/gateway/redirect.yaml`**
 ```yaml
@@ -558,45 +514,126 @@ spec:
           port: 9898
 ```
 
-```sh
-git add infrastructure/base/gateway/redirect.yaml apps/base/podinfo/route.yaml
-git commit -m "Redirect HTTP to HTTPS"
+## 6. Deploy
+
+```bash
+git add clusters/ infrastructure/ apps/base/podinfo/route.yaml
+git commit -m "HTTPS on the Gateway, HTTP redirects"
 git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
+kubectl --context k3d-dev get certificates -n gateway -w
+```
+
+Expected: Certificate `wildcard-tls` goes `READY True` once
+`infra-dev-config` has applied the ClusterIssuer.
+
+## 7. Verify
+
+```bash
+kubectl --context k3d-dev get clusterissuers
+curl -s https://podinfo.kube.internal/ | jq .message
 curl -sI http://podinfo.kube.internal/ | head -3
 ```
 
-`301` with `location: https://podinfo.kube.internal/`. Without the pin on
-podinfo's route, the same `curl` gets `200` in plain text.
+Expected:
 
-## Exercises
+- ClusterIssuer `local-ca` `READY True`.
+- `"k3d"` over HTTPS, with no certificate error.
+- `301` with `location: https://podinfo.kube.internal/`.
+
+Then open <https://podinfo.kube.internal/> in Zen: a padlock.
+
+sofka / k9s: `:clusterissuers`, then `:certificates gateway`.
+
+## 8. Experiment: a throwaway Certificate
+
+A Certificate in Git like everything else, removed at the end. It needs
+cert-manager's CRDs, so it goes in `infra-dev-config`.
+
+**Write `infrastructure/dev-config/cert-manager/test-certificate.yaml`**
+```yaml
+# infrastructure/dev-config/cert-manager/test-certificate.yaml
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: test
+  namespace: default
+spec:
+  secretName: test-tls
+  dnsNames: [test.kube.internal]
+  duration: 24h
+  renewBefore: 1h
+  issuerRef:
+    kind: ClusterIssuer
+    name: local-ca
+```
+
+```bash
+git add infrastructure/dev-config/cert-manager/test-certificate.yaml
+git commit -m "cert-manager: test certificate"
+git push
+flux --context k3d-dev reconcile kustomization infra-dev-config --with-source
+kubectl --context k3d-dev -n default get secret test-tls -o jsonpath='{.data.tls\.crt}' \
+  | base64 -d | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+```
+
+sofka / k9s: `:secrets default`, `x` on `test-tls`
+
+Each row is one commit, then its revert. Try any you like.
+
+| Change to the test Certificate | Result |
+| --- | --- |
+| `dnsNames: [test.kube.internal, a.kube.internal]` | Reissued. `openssl x509 -noout -ext subjectAltName` on `tls.crt` shows both. |
+| `issuerRef.name: nope` | kustomize-controller applies it and reports Ready; cert-manager waits, and `describe certificate test` says the issuer isn't found. The Kustomization's Ready says nothing about the Certificate's. |
+| `duration: 1h`, `renewBefore: 59m` | A new CertificateRequest every minute or so. |
+| `kubectl --context k3d-dev -n default delete secret test-tls`, no commit | cert-manager issues it again: it owns the Secret, Flux doesn't. |
+
+Remove it:
+
+```bash
+git rm infrastructure/dev-config/cert-manager/test-certificate.yaml
+git commit -m "cert-manager: drop the test certificate"
+git push
+flux --context k3d-dev reconcile kustomization infra-dev-config --with-source
+kubectl --context k3d-dev -n default get certificates
+kubectl --context k3d-dev -n default delete secret test-tls
+```
+
+`prune` deletes the Certificate. cert-manager leaves the Secret it issued
+behind, so that one is deleted by hand.
+
+## 9. Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Brew's `curl` fails with "unable to get local issuer certificate"; `/usr/bin/curl` works | Brew's CA bundle predates `mkcert -install` | `brew postinstall ca-certificates` |
+| Zen: "Hmm. We're having trouble finding that site", while `curl` works | DNS over HTTPS sends `kube.internal` to a public resolver | Add `kube.internal` under DNS over HTTPS > Manage Exceptions |
+| Zen: "Unable to connect", while `curl` works | A VPN or proxy extension | Add `kube.internal` to its bypass / split-tunnelling list |
+| No Certificate for the Gateway, and no error | The listener has no `hostname`, or `enableGatewayAPI` is missing from cert-manager's config | Check both |
+| Zen rejects the certificate for `kube.internal` or `a.b.kube.internal` | `*.kube.internal` covers one level only | A second HTTPS listener for the deeper wildcard |
+| Plain `http://` still answers `200` | The app's HTTPRoute has no `sectionName`, so its exact hostname wins on `http` | Pin `sectionName: https` |
+| Routes drop for a moment | Moving the Gateway between layers deletes and recreates it | Fine here; avoid it on a real cluster |
+
+## 10. Exercises
 
 1. Rebuild the cluster and bring HTTPS back without trusting anything again.
 2. Harder: give a route the hostname `a.b.kube.internal`. Work out why Zen
    rejects the certificate, then fix it with a second HTTPS listener for
    `*.b.kube.internal`.
 
-## Where it gets hard
+## 11. Summary
 
-- Brew's `curl` fails with "unable to get local issuer certificate" until the
-  trust step 3. `/usr/bin/curl` works straight away.
-- Zen sends `kube.internal` somewhere that has never heard of it, while `curl`
-  works fine:
-  - DNS over HTTPS on: "Hmm. We're having trouble finding that site". Add
-    `kube.internal` under DNS over HTTPS > Manage Exceptions.
-  - A VPN or proxy extension: "Unable to connect". Add `kube.internal` to its
-    bypass / split-tunnelling list.
-- cert-manager ignores listeners without a `hostname`, and Gateways entirely
-  unless `enableGatewayAPI` is in its config. Either way: no Certificate, no
-  error.
-- `*.kube.internal` covers one level only: not `kube.internal`, not
-  `a.b.kube.internal`.
-- Moving the Gateway between layers deletes and recreates it, so routes drop
-  for a moment. Fine here; on a real cluster you'd avoid it.
+- The Gateway's annotation and `https` listener make cert-manager issue
+  `wildcard-tls`, signed by ClusterIssuer `local-ca`.
+- The CA is mkcert's, trusted once per machine in three stores.
+- `infra-dev-config` holds objects whose CRDs come from a chart.
+- Every app HTTPRoute pins `sectionName: https`; plain HTTP redirects.
+- [Lesson 5](05-sops.md) moves the two hand-made Secrets into Git,
+  encrypted.
 
-## Links
+**Further reading**
 
-- <https://cert-manager.io/docs/usage/gateway/>
-- <https://cert-manager.io/docs/configuration/ca/>
-- <https://github.com/FiloSottile/mkcert>
-- <https://docs.fedoraproject.org/en-US/quick-docs/using-shared-system-certificates/>
+- [cert-manager Gateway API support](https://cert-manager.io/docs/usage/gateway/)
+- [cert-manager CA issuer](https://cert-manager.io/docs/configuration/ca/)
+- [mkcert](https://github.com/FiloSottile/mkcert)
+- [Fedora shared system certificates](https://docs.fedoraproject.org/en-US/quick-docs/using-shared-system-certificates/)

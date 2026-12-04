@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 412" width="900" height="412" role="img" aria-labelledby="t">
+  <title id="t">In the cluster</title>
+  <style>
+    .frame { fill: none; stroke: #d0d7de; }
+    .card { fill: #f6f8fa; stroke: #d0d7de; }
+    .done { fill: #dafbe1; stroke: #aceebb; }
+    .warn { fill: #fff8c5; stroke: #eac54f; }
+    .chip { fill: none; stroke: #d0d7de; }
+    .pick { fill: #0969da; stroke: #0969da; }
+    .head { fill: #1f2328; font: 600 17px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .title { fill: #1f2328; font: 600 18px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .ctrl { fill: #0969da; font: 13px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .desc { fill: #59636e; font: 14px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .chipt { fill: #59636e; font: 14px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .pickt { fill: #ffffff; font: 600 14px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .arrow { stroke: #59636e; stroke-width: 1.5; fill: none; }
+    .tip { fill: #59636e; }
+    .c { text-anchor: middle; }
+    @media (prefers-color-scheme: dark) {
+      .frame { stroke: #3d444d; }
+      .card { fill: #151b23; stroke: #3d444d; }
+      .done { fill: #12261e; stroke: #1f4a33; }
+      .warn { fill: #272115; stroke: #4d3f1a; }
+      .chip { stroke: #3d444d; }
+      .pick { fill: #1f6feb; stroke: #1f6feb; }
+      .head, .title { fill: #f0f6fc; }
+      .ctrl { fill: #4493f8; }
+      .desc, .chipt { fill: #9198a1; }
+      .arrow { stroke: #9198a1; }
+      .tip { fill: #9198a1; }
+    }
+  </style>
+
+  <rect class="frame" x="1" y="1" width="898" height="410" rx="14"/>
+  <text class="head" x="24" y="36">In the cluster</text>
+  <rect class="card" x="24" y="60" width="852" height="72" rx="10"/>
+  <text class="title" x="44" y="91" style="font-size:17px">Secret external-dns/externaldns-tsig</text>
+  <text class="desc" x="44" y="113">Made by hand; this lesson moves it into Git</text>
+  <rect class="chip" x="736" y="78" width="120" height="36" rx="18"/>
+  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Lesson 3</text>
+  <rect class="card" x="24" y="144" width="852" height="72" rx="10"/>
+  <text class="title" x="44" y="175" style="font-size:17px">Secret cert-manager/local-ca</text>
+  <text class="desc" x="44" y="197">Made by hand; this lesson moves it into Git</text>
+  <rect class="chip" x="736" y="162" width="120" height="36" rx="18"/>
+  <text class="ctrl c" x="796.0" y="185" style="font-size:14px">Lesson 4</text>
+  <rect class="card" x="24" y="228" width="852" height="72" rx="10"/>
+  <text class="title" x="44" y="259" style="font-size:17px">SOPS_AGE_KEY_CMD set</text>
+  <text class="desc" x="44" y="281">Reads your key from the keyring</text>
+  <rect class="chip" x="736" y="246" width="120" height="36" rx="18"/>
+  <text class="ctrl c" x="796.0" y="269" style="font-size:14px">dotfiles</text>
+  <text class="head" x="24" y="336">On your machine</text>
+  <rect class="chip" x="24" y="354" width="58.0" height="34" rx="17"/>
+  <text class="chipt c" x="53.0" y="376">sops</text>
+  <rect class="chip" x="92.0" y="354" width="49.5" height="34" rx="17"/>
+  <text class="chipt c" x="116.75" y="376">age</text>
+  <rect class="chip" x="151.5" y="354" width="109.0" height="34" rx="17"/>
+  <text class="chipt c" x="206.0" y="376">age-keygen</text>
+  <rect class="chip" x="270.5" y="354" width="117.5" height="34" rx="17"/>
+  <text class="chipt c" x="329.25" y="376">secret-tool</text>
+  <rect class="chip" x="398.0" y="354" width="75.0" height="34" rx="17"/>
+  <text class="chipt c" x="435.5" y="376">mkcert</text>
+  <rect class="chip" x="483.0" y="354" width="83.5" height="34" rx="17"/>
+  <text class="chipt c" x="524.75" y="376">kubectl</text>
+  <rect class="chip" x="576.5" y="354" width="58.0" height="34" rx="17"/>
+  <text class="chipt c" x="605.5" y="376">flux</text>
+  <rect class="chip" x="644.5" y="354" width="49.5" height="34" rx="17"/>
+  <text class="chipt c" x="669.25" y="376">git</text>
+  <rect class="chip" x="704.0" y="354" width="126.0" height="34" rx="17"/>
+  <text class="chipt c" x="767.0" y="376">sofka or k9s</text>
+</svg>

@@ -1,23 +1,30 @@
 # 7. Monitoring
 
-> You end up with: Prometheus scraping the cluster, Cilium and Hubble, and
-> Grafana and Prometheus at `grafana.kube.internal` and
-> `prometheus.kube.internal`, Grafana's admin login from SOPS, with the
-> network as graphs as well as flows.
-
 Run everything from the repo root; every path is relative to it:
 
-```sh
+```bash
 cd ~/repos/personal/kube_local
 ```
 
-## What it is
+## What we're building
 
-**Prometheus** pulls metrics: every scrape interval it fetches `/metrics` from
-each target and stores the samples. **Grafana** queries it and draws
-dashboards. The **Prometheus Operator** runs Prometheus for you and finds
-targets through custom resources, so a chart can ship "scrape me" alongside
-its app.
+Prometheus scraping the cluster, Cilium and Hubble; Grafana and Prometheus
+at `grafana.kube.internal` and `prometheus.kube.internal`, Grafana's admin
+login from SOPS; and the network as graphs as well as flows.
+
+**Charts declare what to scrape; Prometheus finds it, Grafana shows it.**
+
+**Why:** later lessons decide things from metrics: Flagger promotes or rolls
+back a canary on Hubble's HTTP metrics, and KEDA scales on Kafka lag.
+
+![ServiceMonitors become scrape config through the Prometheus Operator, Prometheus scrapes cilium-agent, Hubble and the rest, Grafana queries it with PromQL](images/07-monitoring.svg)
+
+## 1. Concepts
+
+**Prometheus** pulls metrics: every scrape interval it fetches `/metrics`
+from each target and stores the samples. **Grafana** queries it and draws
+dashboards. The **Prometheus Operator** runs Prometheus and finds targets
+through custom resources, so a chart can ship "scrape me" alongside its app.
 
 | Kind | Says |
 | --- | --- |
@@ -26,25 +33,12 @@ its app.
 | `PodMonitor` | The same, selecting pods directly |
 | `PrometheusRule` | Recording and alerting rules |
 
-**kube-prometheus-stack** is one chart with the operator, a `Prometheus`,
-Alertmanager, Grafana, node-exporter (node metrics) and kube-state-metrics
-(object state as metrics), plus dashboards and alerts for all of it.
+| Chart | Holds |
+| --- | --- |
+| `kube-prometheus-stack` | The operator, a Prometheus, Alertmanager, Grafana, node-exporter (node metrics) and kube-state-metrics (object state as metrics), plus dashboards and alerts for all of it |
+| `prometheus-operator-crds` | Only the CRDs, so other charts (Cilium's, for its ServiceMonitors) can depend on them without waiting for the whole stack |
 
-```mermaid
-flowchart LR
-  sm["ServiceMonitors<br/>from any chart"] --> op["Prometheus Operator"]
-  op -->|"writes scrape config"| prom["Prometheus"]
-  prom -->|"scrape /metrics"| t1["cilium-agent :9962"]
-  prom --> t2["hubble metrics :9965"]
-  prom --> t3["node-exporter, kube-state-metrics,<br/>kubelet, podinfo..."]
-  graf["Grafana"] -->|"PromQL"| prom
-```
-
-The CRDs come in their own small chart, `prometheus-operator-crds`, so other
-charts (Cilium's, for its `ServiceMonitor`s) can depend on them without
-waiting for the whole stack.
-
-## On EKS
+## 2. On EKS
 
 The same chart, or Amazon Managed Service for Prometheus with Amazon Managed
 Grafana, where an in-cluster agent writes to AWS instead of storing locally.
@@ -52,16 +46,19 @@ The control-plane targets disabled below exist on EKS only as what AWS
 exposes. Prometheus has no login: there it stays internal or goes behind
 auth, never on a public route.
 
-## Requirements
+## 3. Prerequisites
 
-**In the cluster**: lessons 0 to 6 done. Cilium's metrics are turned on
-through the HelmRelease lesson 2 handed to Flux. Grafana's login comes from
-SOPS (lesson 5). Roughly 2 GB of spare memory.
+![Prerequisites: Cilium under its HelmRelease (lesson 2), SOPS (lesson 5), the Discord Alert (lesson 6), about 2 GB of spare memory; kubectl, helm, flux, hubble, sops, openssl, curl, jq, sofka or k9s](images/07-prerequisites.svg)
 
-**On your machine**: `kubectl`, `helm`, `flux`, `hubble`, `sops`, `openssl`,
-and `sofka` or `k9s` ([lesson 0](00-tools.md)).
+From [lesson 2](02-flux.md), [lesson 5](05-sops.md) and [lesson 6](06-flux-operator.md); tools from [lesson 0](00-tools.md). Check the memory:
 
-## By hand, for comparison
+```bash
+kubectl --context k3d-dev top nodes
+```
+
+Expected: about 2 GB free across the workers.
+
+## 4. By hand, for comparison
 
 > [!NOTE]
 > Read this, don't run it. Flux does the same from Git below.
@@ -70,7 +67,7 @@ By hand, the stack is two `helm` commands: the CRDs first, then the stack
 with a base and a dev values file.
 
 **Example only: don't run it**
-```sh
+```bash
 helm --kube-context k3d-dev upgrade --install prometheus-operator-crds prometheus-operator-crds \
   --repo https://prometheus-community.github.io/helm-charts --version 32.0.1 \
   -n monitoring --create-namespace
@@ -81,7 +78,7 @@ helm --kube-context k3d-dev upgrade --install kube-prometheus-stack kube-prometh
 
 With Flux the order becomes `dependsOn`.
 
-## Install with Flux
+## 5. Configure
 
 | Kind | Name | File |
 | --- | --- | --- |
@@ -92,17 +89,18 @@ With Flux the order becomes `dependsOn`.
 | ConfigMap | `kube-prometheus-stack-values-base` | `infrastructure/base/monitoring/values.yaml` |
 | ConfigMap | `kube-prometheus-stack-values-dev` | `infrastructure/dev/monitoring/values.yaml` |
 | Secret, encrypted | `monitoring/grafana-admin` | `secrets/dev/monitoring-grafana-admin.yaml` |
-| ServiceMonitor | `podinfo/podinfo` | `apps/base/podinfo/monitor.yaml` |
 | HTTPRoute | `grafana`, `prometheus` | `infrastructure/base/monitoring/route.yaml` |
 | ConfigMap, changed | `kube-system/cilium-values-base` | `infrastructure/base/cilium/values.yaml` |
 | HelmRelease, changed | `kube-system/cilium` | `infrastructure/base/cilium/release.yaml` |
 | Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml` |
+| ServiceMonitor | `podinfo/podinfo` | `apps/base/podinfo/monitor.yaml` |
 
-### 1. The charts
+### 5.1 The charts
 
-One HelmRepository for both charts. The stack waits for the CRDs release.
+**Change:** one HelmRepository for both charts, and HelmRelease
+`kube-prometheus-stack` with `spec.dependsOn` on the CRDs release.
 
-```sh
+```bash
 mkdir -p infrastructure/base/monitoring infrastructure/dev/monitoring
 ```
 
@@ -173,6 +171,8 @@ spec:
       name: kube-prometheus-stack-values-${CLUSTER_NAME}
 ```
 
+### 5.2 The values
+
 **Write `infrastructure/base/monitoring/values.yaml`**
 ```yaml
 # infrastructure/base/monitoring/values.yaml
@@ -193,7 +193,7 @@ data:
         podMonitorSelectorNilUsesHelmValues: false
     grafana:
       admin:
-        existingSecret: grafana-admin   # step 2; keys admin-user, admin-password
+        existingSecret: grafana-admin   # step 5.3; keys admin-user, admin-password
 ```
 
 **Write `infrastructure/dev/monitoring/values.yaml`**
@@ -218,14 +218,23 @@ data:
       enabled: false
 ```
 
-### 2. Grafana's admin login
+| Value | Why |
+| --- | --- |
+| `crds.enabled: false` | HelmRelease `prometheus-operator-crds` owns them |
+| `serviceMonitorSelectorNilUsesHelmValues: false` | Prometheus picks up every ServiceMonitor, not only the chart's own |
+| `podMonitorSelectorNilUsesHelmValues: false` | The same for PodMonitors |
+| `grafana.admin.existingSecret` | Grafana reads the login from 5.3's Secret; the chart makes none |
+| `kubeProxy`, `kubeEtcd`, `kubeControllerManager`, `kubeScheduler` off | Targets this cluster doesn't expose |
 
-Without `existingSecret` the chart makes up a password and keeps it in its own
-Secret. With it, the chart makes no Secret and Grafana reads yours. The
-password is generated straight into the encrypted file, so you never see it
-until you need it:
+### 5.3 Grafana's admin login
 
-```sh
+**Problem:** without `existingSecret` the chart makes up a password and
+keeps it in its own Secret, outside Git.
+
+**Change:** a Secret generated straight into the encrypted file, so the
+password is never on screen until needed.
+
+```bash
 f=secrets/dev/monitoring-grafana-admin.yaml
 kubectl --context k3d-dev -n monitoring create secret generic grafana-admin \
   --from-literal=admin-user=admin \
@@ -235,11 +244,16 @@ kubectl --context k3d-dev -n monitoring create secret generic grafana-admin \
 grep -c '^sops:' "$f"
 ```
 
-`1`: encrypted. Lesson 5's `secrets` Kustomization applies it once `infra-base`
-has made the `monitoring` namespace. Until then Grafana's pod waits in
-`CreateContainerConfigError`, then starts by itself.
+Expected: `1`: encrypted. Lesson 5's Kustomization `secrets` applies it once
+`infra-base` has made the `monitoring` namespace. Until then Grafana's pod
+waits in `CreateContainerConfigError`, then starts by itself.
 
-### 3. Routes for Grafana and Prometheus
+### 5.4 Routes for Grafana and Prometheus
+
+**Change:** two HTTPRoutes on the `https` listener. Grafana's dashboards
+read from Prometheus, but Prometheus's own UI is where to check what's
+scraped and try PromQL. The wildcard certificate and ExternalDNS cover both
+names.
 
 **Write `infrastructure/base/monitoring/route.yaml`**
 ```yaml
@@ -277,14 +291,10 @@ spec:
           port: 9090
 ```
 
-Grafana's dashboards read from Prometheus, but its own UI is where you check
-what's scraped and try PromQL. The wildcard certificate and ExternalDNS cover
-both names. `sectionName: https` keeps them off the `http` listener, where the
-redirect sends them (lesson 4).
+### 5.5 Cilium's metrics
 
-### 4. Cilium's metrics
-
-In `cilium-values-base`, since you'd want these on EKS too:
+**Change:** Hubble metrics, Cilium agent and operator metrics, each with a
+ServiceMonitor. In `cilium-values-base`, since they'd be wanted on EKS too.
 
 **Replace `infrastructure/base/cilium/values.yaml`**
 
@@ -369,8 +379,12 @@ data:
 
 `labelsContext` adds who-talked-to-whom labels to the HTTP metrics; lesson
 10's canary checks need them. `bootstrap.sh` reads this ConfigMap too, and on
-a new cluster leaves the ServiceMonitors off until the CRDs exist. And make
-Cilium wait for the CRDs:
+a new cluster leaves the ServiceMonitors off until the CRDs exist.
+
+**Problem:** Cilium's chart won't render ServiceMonitors until their CRD
+exists.
+
+**Change:** HelmRelease `cilium` waits for `prometheus-operator-crds`.
 
 **Replace `infrastructure/base/cilium/release.yaml`**
 
@@ -427,10 +441,11 @@ spec:
       name: cilium-values-${CLUSTER_NAME}
 ```
 
-### 5. Failures in monitoring to Discord
+### 5.6 Failures in monitoring to Discord
 
-Lesson 6's Alert only covers the namespaces it lists. Two new lines for
-`monitoring`:
+**Problem:** lesson 6's Alert only covers the namespaces it lists.
+
+**Change:** two lines for `monitoring`.
 
 **Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
@@ -520,37 +535,12 @@ spec:
     # ── end new ──
 ```
 
-### 6. Push and watch
+### 5.7 podinfo's ServiceMonitor
 
-```sh
-git add infrastructure/ secrets/
-git commit -m "Monitoring with Flux"
-git push
-flux --context k3d-dev reconcile kustomization flux-system --with-source
-kubectl --context k3d-dev get helmreleases -A -w
-```
-
-sofka / k9s: `ctrl-z` on
-`:helmreleases all` leaves only the ones not ready.
-
-### 7. Look at it
-
-| UI | Log in | Check |
-| --- | --- | --- |
-| <https://grafana.kube.internal> | `admin`, password from `grafana-admin` | Dashboards load; "Node Exporter / Nodes" has data |
-| <https://prometheus.kube.internal/targets> | None | `cilium-agent`, `cilium-operator` and `hubble` are `UP` |
-
-The password: `:secrets monitoring`, `x` on `grafana-admin`, or
-
-```sh
-kubectl --context k3d-dev -n monitoring get secret grafana-admin \
-  -o jsonpath='{.data.admin-password}' | base64 -d; echo
-```
-
-### 8. Your own ServiceMonitor
-
-podinfo serves Prometheus metrics on its HTTP port. Scrape it. It goes with
-podinfo, so it leaves with podinfo in lesson 10:
+**Change:** scrape podinfo's own `/metrics`. It goes with podinfo, so it
+leaves with podinfo in lesson 10. It's committed in 6.2, once the
+ServiceMonitor CRD exists: before that, Kustomization `apps-base` can't
+apply it.
 
 **Write `apps/base/podinfo/monitor.yaml`**
 ```yaml
@@ -570,75 +560,112 @@ spec:
       interval: 15s
 ```
 
-```sh
+## 6. Deploy
+
+### 6.1 The stack
+
+```bash
+git add infrastructure/ secrets/
+git commit -m "Monitoring with Flux"
+git push
+flux --context k3d-dev reconcile kustomization flux-system --with-source
+kubectl --context k3d-dev get helmreleases -A -w
+```
+
+Expected: `prometheus-operator-crds`, then `kube-prometheus-stack` and an
+upgraded `cilium`, all Ready.
+
+sofka / k9s: `ctrl-z` on `:helmreleases all` leaves only the ones not
+ready.
+
+### 6.2 podinfo's ServiceMonitor
+
+```bash
 git add apps/base/podinfo/monitor.yaml
 git commit -m "podinfo: ServiceMonitor"
 git push
 flux --context k3d-dev reconcile kustomization apps-base --with-source
 ```
 
-Within a minute `podinfo` is on <https://prometheus.kube.internal/targets>. In Prometheus, query
-`rate(http_requests_total{namespace="podinfo"}[1m])` while you `curl` it.
+## 7. Verify
 
-`kubectl --context k3d-dev get servicemonitors -A` lists what Prometheus can
-pick up. sofka / k9s: `:servicemonitors all`
+| UI | Log in | Expected |
+| --- | --- | --- |
+| <https://grafana.kube.internal> | `admin`, password from `grafana-admin` | Dashboards load; "Node Exporter / Nodes" has data |
+| <https://prometheus.kube.internal/targets> | None | `cilium-agent`, `cilium-operator`, `hubble` and, within a minute, `podinfo` are `UP` |
 
-## Iterate
+The password:
 
-This lists what Prometheus scrapes:
+```bash
+kubectl --context k3d-dev -n monitoring get secret grafana-admin \
+  -o jsonpath='{.data.admin-password}' | base64 -d; echo
+```
 
-```sh
+sofka / k9s: `:secrets monitoring`, `x` on `grafana-admin`.
+
+What Prometheus scrapes, from the command line:
+
+```bash
+kubectl --context k3d-dev get servicemonitors -A
 curl -s 'https://prometheus.kube.internal/api/v1/targets?state=active' \
   | jq -r '.data.activeTargets[].scrapePool' | sort -u
 ```
 
-### Changes worth knowing
+sofka / k9s: `:servicemonitors all`
 
-Each row is one commit, then its revert. What happens is the point; try any you like.
+In Prometheus, query `rate(http_requests_total{namespace="podinfo"}[1m])`
+while you `curl https://podinfo.kube.internal/`.
 
-| Change | File | What happens |
+## 8. Experiment
+
+Each row is one commit, then its revert. Try any you like.
+
+| Change | File | Result |
 | --- | --- | --- |
-| ServiceMonitor `selector.matchLabels` `app.kubernetes.io/name: nope` | `apps/base/podinfo/monitor.yaml` | The target is gone within a minute and nothing errors: Flux applied a valid object, Prometheus matched nothing. |
+| ServiceMonitor `selector.matchLabels` `app.kubernetes.io/name: nope` | `apps/base/podinfo/monitor.yaml` | The target is gone within a minute and nothing errors: kustomize-controller applied a valid object, Prometheus matched nothing. |
 | `prometheus.prometheusSpec.serviceMonitorSelectorNilUsesHelmValues: true` | `infrastructure/base/monitoring/values.yaml` | Only the chart's own ServiceMonitors are scraped; podinfo's and Cilium's are ignored. |
-| A new `admin-password`: rerun step 2's block, push | `secrets/dev/monitoring-grafana-admin.yaml` | The Secret changes, Grafana doesn't: it read the password into an environment variable at start. `kubectl --context k3d-dev -n monitoring rollout restart deployment kube-prometheus-stack-grafana` picks it up. No revert needed |
+| A new `admin-password`: rerun 5.3's block, push | `secrets/dev/monitoring-grafana-admin.yaml` | The Secret changes, Grafana doesn't: it read the password into an environment variable at start. `kubectl --context k3d-dev -n monitoring rollout restart deployment kube-prometheus-stack-grafana` picks it up. No revert needed. |
 | Endpoint `interval: 5s` | `apps/base/podinfo/monitor.yaml` | Smoother graphs, three times the samples. |
 
-## Exercises
+## 9. Troubleshooting
 
-1. Find node CPU in Grafana's "Node Exporter / Nodes" dashboard, then the same
-   number with PromQL.
-2. Dashboards for Cilium: the chart can ship them as ConfigMaps for Grafana's
-   sidecar (`dashboards.enabled`, `operator.dashboards.enabled`,
-   `hubble.metrics.dashboards.enabled`), or import them by ID from the Cilium
-   docs.
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Another chart's ServiceMonitors are ignored | Prometheus only selects the chart's own unless `*SelectorNilUsesHelmValues: false` | Keep 5.2's base values |
+| HelmRelease `cilium` fails to render ServiceMonitors | The CRD doesn't exist yet | Its `dependsOn` from 5.5. A sofka extra ([lesson 0](00-tools.md)): `:gitops` on the HelmRelease shows the edge and whether it's met |
+| No `hubble_http*` series for some traffic | `httpV2` only covers traffic Cilium parses at L7: through the Gateway, or pods with an L7 CiliumNetworkPolicy | Send the traffic through the Gateway |
+| A new Grafana password doesn't work | Grafana reads its login from environment variables once at start; nothing restarts it (Reloader would) | Restart the Deployment. Here Grafana has no persistent storage, so a restart recreates the admin user; with persistence, use `grafana cli admin reset-admin-password` |
+| Grafana's pod in `CreateContainerConfigError` | Secret `grafana-admin` isn't applied yet | Wait for Kustomization `secrets` |
+| `kubeEtcd`, `kubeScheduler` targets missing | Disabled in 5.2: k3s binds them to localhost | Scraping them needs bind-address flags on the server: a dotfiles change, and a cluster rebuild |
+
+> [!WARNING]
+> Upgrading `prometheus-operator-crds` across a major version can need manual
+> steps; read the chart's upgrade notes first.
+
+## 10. Exercises
+
+1. Find node CPU in Grafana's "Node Exporter / Nodes" dashboard, then the
+   same number with PromQL.
+2. Dashboards for Cilium: the chart can ship them as ConfigMaps for
+   Grafana's sidecar (`dashboards.enabled`, `operator.dashboards.enabled`,
+   `hubble.metrics.dashboards.enabled`), or import them by ID from the
+   Cilium docs.
 3. Generate traffic through the Gateway and find it in the Hubble dashboard:
    status codes, latency.
-4. Harder: drop traffic on purpose with a NetworkPolicy and find the same drop
-   in `hubble observe`, in `hubble_drop_total` and in Grafana.
+4. Harder: drop traffic on purpose with a NetworkPolicy and find the same
+   drop in `hubble observe`, in `hubble_drop_total` and in Grafana.
 
-## Where it gets hard
+## 11. Summary
 
-- Without the selector settings, Prometheus only scrapes the chart's own
-  ServiceMonitors, and every other chart's are silently ignored.
-- Cilium's chart refuses to render ServiceMonitors until their CRD exists.
-  That's what its `dependsOn` is for. A sofka extra
-  ([lesson 0](00-tools.md)): `:gitops` on the `cilium` HelmRelease shows the
-  edge and whether it's met.
-- HTTP metrics (`httpV2`) only exist for traffic Cilium parses at L7: traffic
-  through the Gateway, or pods with an L7 CiliumNetworkPolicy.
-- Grafana takes its admin login from environment variables, read once at
-  start. A new password in Git needs a pod restart; nothing restarts it for
-  you (Reloader would). Here Grafana has no persistent storage, so a restart
-  recreates the admin user. With persistence on, Grafana keeps the user it
-  first made, and the password is reset with `grafana cli admin
-  reset-admin-password` instead.
-- Upgrading `prometheus-operator-crds` across a major version can need manual
-  steps; read the chart's upgrade notes first.
-- Scraping the k3s control plane needs bind-address flags on the server: a
-  dotfiles change, and a cluster rebuild.
+- kube-prometheus-stack runs Prometheus, Grafana and the exporters; its CRDs
+  come from a separate HelmRelease other charts can depend on.
+- Prometheus picks up every ServiceMonitor; Cilium, Hubble and podinfo ship
+  theirs.
+- Grafana's login is a SOPS Secret; both UIs are on the HTTPS Gateway.
+- [Lesson 8](08-registry.md) mirrors images into the local registry.
 
-## Links
+**Further reading**
 
-- <https://prometheus-operator.dev/docs/developer/getting-started/>
-- <https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack>
-- <https://docs.cilium.io/en/stable/observability/metrics/>
+- [Prometheus Operator: getting started](https://prometheus-operator.dev/docs/developer/getting-started/)
+- [kube-prometheus-stack chart](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack)
+- [Cilium metrics](https://docs.cilium.io/en/stable/observability/metrics/)

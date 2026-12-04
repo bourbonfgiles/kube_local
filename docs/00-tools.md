@@ -1,10 +1,19 @@
 # 0. kubectl, sofka and k9s
 
-> You end up with: one way to look at anything in these lessons from three
-> tools, and a habit for working out why something is broken before you read
-> its YAML.
+## What we're building
 
-## What they are
+One way to look at anything in these lessons from three tools, and a habit
+for working out **why** something is broken before reading its YAML.
+
+**Every check is a kubectl command first; sofka and k9s show the same objects, live.**
+
+**Why:** every later lesson checks its work with these tools. Each check is
+the `kubectl` command, then one `sofka / k9s:` line with the keys, so they
+need to be familiar first.
+
+![kubectl, sofka and k9s all talk to the same API server: kubectl makes one request and exits; sofka and k9s watch](images/00-three-views.svg)
+
+## 1. Concepts
 
 All three are clients of the same API server. None of them installs anything
 in the cluster.
@@ -12,21 +21,11 @@ in the cluster.
 | Tool | What it is | Best at |
 | --- | --- | --- |
 | `kubectl` | The reference CLI | Anything scriptable or copy-pasteable, and the exact command a doc or an error message gives you |
-| sofka | A TUI over watches, in Rust, inspired by k9s | Your default: browsing and acting, and working out *why* with Explain, Timeline, Diff, and Flux and Helm built in |
+| sofka | A TUI over watches, in Rust, inspired by k9s | The default: browsing and acting, and working out *why* with Explain, Timeline, Diff, and Flux and Helm built in |
 | k9s | The established TUI, in Go | The fallback where sofka isn't installed, with the dotfiles aliases and Flux plugins |
 
-```mermaid
-flowchart LR
-  kubectl["kubectl<br/>one request, then exit"] --> api["API server<br/>k3d-dev"]
-  sofka["sofka<br/>watches; Flux and Helm<br/>through the API directly"] --> api
-  k9s["k9s<br/>watches; Flux via plugins<br/>that run the flux CLI"] --> api
-```
-
-sofka and k9s share most of their keys and the `:` command syntax, so
-`:pods podinfo`, `d`, `l`, `s`, `y`, `x` and `Shift-f` do the same thing in
-both. The lessons are kubectl-first: each check is the kubectl command, then
-one `sofka / k9s:` line with the keys, split only where the two differ. This
-page has the full side by side, and what sofka does beyond k9s.
+sofka and k9s share most keys and the `:` command syntax, so `:pods podinfo`,
+`d`, `l`, `s`, `y`, `x` and `Shift-f` do the same thing in both.
 
 ### Which tool when
 
@@ -39,22 +38,26 @@ page has the full side by side, and what sofka does beyond k9s.
 | Put a check in a script, a README or a commit message | `kubectl` |
 | Diff, trace or bootstrap Flux | `flux` |
 
-## On EKS
+## 2. On EKS
 
-The same three tools. Both TUIs use your kubeconfig's exec plugin
+The same three tools. Both TUIs use the kubeconfig's exec plugin
 (`aws eks get-token`), and sofka prompts for MFA if the plugin asks. Start
 either with `--readonly` against a shared cluster.
 
-## Requirements
+## 3. Prerequisites
 
-**In the cluster**: nothing. metrics-server (k3s ships it) adds CPU and memory
-columns to both TUIs.
+![Prerequisites: nothing in the cluster; kubectl, sofka and k9s on your machine](images/00-prerequisites.svg)
 
-**On your machine**: `kubectl`, `sofka` and `k9s` from the dotfiles brewfile.
-Check with `sofka --version`; this page was written against sofka 0.32.0 and
-k9s 0.51.0.
+The tools come from the dotfiles brewfile. This page was written against sofka 0.32.0 and k9s 0.51.0:
 
-## Start them
+```bash
+sofka --version
+k9s version --short
+```
+
+Expected: a version for each. Keys can move between releases.
+
+## 4. Start the tools
 
 Launch the TUIs bare and pick the cluster inside them. Everything after that
 is a `:` command in the app.
@@ -72,17 +75,18 @@ is a `:` command in the app.
 > Inside the app there are no flags: `:kustomizations -A` looks for a namespace
 > called `-A` and shows nothing. Use `all` (or `*`).
 
-sofka can also bring your k9s setup across. Look before you write anything:
+### Bring the k9s setup across (optional)
 
-```sh
+sofka can import the k9s config. Look before writing anything:
+
+```bash
 sofka import k9s --dry-run
 ```
 
-It reads your k9s config and writes into `~/.config/sofka`,
-outside chezmoi. sofka's Flux actions are built in, so you don't need the
-plugins.
+It reads the k9s config and writes into `~/.config/sofka`, outside chezmoi.
+sofka's Flux actions are built in, so the plugins aren't needed.
 
-## Side by side
+## 5. Side by side
 
 | Do, on lesson 2's podinfo | kubectl | sofka | k9s |
 | --- | --- | --- | --- |
@@ -108,20 +112,13 @@ plugins.
 | Flux resume | `flux --context k3d-dev resume hr podinfo -n podinfo` | `t` | `Shift-t` (plugin) |
 | Where an object came from | `flux --context k3d-dev trace -n podinfo deployment podinfo` | `:gitops` | `Shift-q` (plugin) |
 
-Both TUIs list every key for the view you're in with `?`.
+Both TUIs list every key for the current view with `?`.
 
-## Troubleshooting with sofka
+## 6. Diagnose with sofka
 
-k9s shows you the state; sofka also reads it for you. The loop:
+k9s shows the state; sofka also reads it for you. The loop:
 
-```mermaid
-flowchart LR
-  faults["ctrl-z<br/>only what's broken"] --> x["X<br/>why"]
-  x -->|"⏎ on a finding"| ev["the pod, E events, l logs"]
-  x --> t["T<br/>what changed, and when"]
-  t --> diff[":diff<br/>the change itself"]
-  x -->|"Flux-managed?"| gitops[":gitops<br/>Kustomization, HelmRelease, source"]
-```
+![Troubleshooting in sofka: ctrl-z for what is broken, X for why, then the evidence (⏎, E, l), what changed (T, :diff), or who manages it (:gitops)](images/00-troubleshoot.svg)
 
 | Key / command | Answers | Notes |
 | --- | --- | --- |
@@ -137,12 +134,15 @@ flowchart LR
 | `ctrl-z` in logs | Only the errors | Warning and error lines, when the app's log format says which they are |
 
 > [!TIP]
-> Leave sofka open on the namespace before you break something. Timeline and
+> Leave sofka open on the namespace before breaking something. Timeline and
 > the session diff only know what they watched.
 
-### Try it
+## 7. Experiment: three failures at once
 
-Three failures at once, in `~/repos/personal/scratch/00/`:
+### 7.1 Break three Deployments
+
+**Problem:** three Deployments, each failing differently: an image tag that
+doesn't exist, a container that exits, and a CPU request no node can meet.
 
 **Write `~/repos/personal/scratch/00/broken.yaml`**
 ```yaml
@@ -201,9 +201,11 @@ spec:
 Open sofka on the namespace first, so its timeline records every event:
 `:deployments broken`. Then, in a second terminal:
 
-```sh
+```bash
 kubectl --context k3d-dev apply -f ~/repos/personal/scratch/00/broken.yaml
 ```
+
+### 7.2 Find out why
 
 | Try | kubectl | sofka | k9s |
 | --- | --- | --- | --- |
@@ -213,9 +215,13 @@ kubectl --context k3d-dev apply -f ~/repos/personal/scratch/00/broken.yaml
 | `too-big`: why | `kubectl --context k3d-dev get events -n broken --field-selector reason=FailedScheduling` | `X`: unschedulable, and the scheduler's message | `:events broken` |
 | What happened, in order | `kubectl --context k3d-dev get events -n broken --sort-by=.lastTimestamp` | `T` on `crashloop`: each restart | `:events broken` |
 
-Then fix `bad-tag` and watch the rollout:
+Expected: `bad-tag` in `ImagePullBackOff`, `crashloop` in `CrashLoopBackOff`
+with `oh no` in its previous logs, and `too-big` Pending with a
+`FailedScheduling` event for insufficient CPU.
 
-#### Fix `bad-tag` to `6.7.1`
+### 7.3 Fix `bad-tag` and watch the rollout
+
+**Change:** `bad-tag`'s image to `6.7.1`.
 
 **Replace `~/repos/personal/scratch/00/broken.yaml`**
 
@@ -329,46 +335,51 @@ spec:
             requests: {cpu: "64"}
 ```
 
-```sh
+```bash
 kubectl --context k3d-dev apply -f ~/repos/personal/scratch/00/broken.yaml
 kubectl --context k3d-dev -n broken rollout status deploy/bad-tag
 kubectl --context k3d-dev -n broken rollout history deploy/bad-tag
 ```
 
-Two revisions. sofka: `:rollout-history` on the Deployment, `⏎` on revision 1
-for the old image line. k9s: `z` on the Deployment for its ReplicaSets.
+Expected: two revisions. sofka: `:rollout-history` on the Deployment, `⏎` on
+revision 1 for the old image line. k9s: `z` on the Deployment for its
+ReplicaSets.
 
-Clean up:
+### 7.4 Clean up
 
-```sh
+```bash
 kubectl --context k3d-dev delete -f ~/repos/personal/scratch/00/broken.yaml
 ```
 
-## Where it gets hard
+## 8. Troubleshooting
 
-- `d` is `kubectl describe` in both TUIs: it's only as good as the object's
-  status and events.
-- sofka's Explain is rules, not magic. A kind with no `Ready` condition, or one
-  that keeps its status somewhere else (an HTTPRoute's is per parent Gateway),
-  gets little from `X`. Read `d` instead.
-- Timeline and the session diff start empty every time sofka starts.
-- sofka's `t` patches Flux objects directly; k9s's plugins run the `flux` CLI.
-  Either way, a change to a Git-managed object that isn't in Git gets reverted.
-  sofka warns before you edit one.
-- `Shift-r` and friends only exist because of the dotfiles k9s plugins, and
-  only on the Flux kinds they're scoped to.
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `:kustomizations -A` shows nothing | Inside the TUIs `-A` is read as a namespace name | `:kustomizations all` |
+| `d` tells you little | `d` is `kubectl describe`: only as good as the object's status and events | Read the controller's logs, or `y` for the full status |
+| `X` says little about an HTTPRoute | Explain reads `Ready` and other conditions; an HTTPRoute keeps status per parent Gateway | `d` on the HTTPRoute |
+| Timeline and `:diff` are empty | They start empty every time sofka starts | Open sofka before making the change |
+| A reconcile, suspend or edit is undone | The object is managed from Git: sofka's `t` patches it directly, k9s's plugins run `flux` | Change it in Git; sofka warns before editing one |
+| `Shift-r` does nothing in k9s | The key comes from the dotfiles k9s plugins, scoped to certain Flux kinds | Use it on a Flux kind, or `flux --context k3d-dev reconcile ...` |
 
-## Coming from Argo CD
+## 9. Coming from Argo CD
 
 sofka drives Argo CD the same way it drives Flux, without the `argocd` CLI:
 `t` on an Application syncs, refreshes, suspends or resumes, and `⏎` (or
 `:argocd`) opens its sources, revisions, managed objects and what's blocking
 it. That's for work clusters; nothing here runs Argo CD.
 
-## Links
+## 10. Summary
 
-- <https://sofka.rs>
-- <https://github.com/nklmilojevic/sofka/blob/v0.32.0/docs/keys.md>
-- <https://github.com/nklmilojevic/sofka/blob/v0.32.0/docs/debugging.md>
-- <https://k9scli.io/topics/commands/>
-- <https://kubernetes.io/docs/reference/kubectl/quick-reference/>
+- `kubectl` for anything scripted or quoted; sofka to browse and diagnose;
+  k9s where sofka isn't installed.
+- The diagnosis loop: `ctrl-z`, `X`, `T`, `:diff`, `:gitops`.
+- [Lesson 1](01-cilium.md) uses these on Cilium and the first Gateway.
+
+**Further reading**
+
+- [sofka](https://sofka.rs)
+- [sofka key reference, v0.32.0](https://github.com/nklmilojevic/sofka/blob/v0.32.0/docs/keys.md)
+- [sofka debugging guide, v0.32.0](https://github.com/nklmilojevic/sofka/blob/v0.32.0/docs/debugging.md)
+- [k9s commands](https://k9scli.io/topics/commands/)
+- [kubectl quick reference](https://kubernetes.io/docs/reference/kubectl/quick-reference/)

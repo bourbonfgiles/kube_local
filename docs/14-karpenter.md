@@ -1,72 +1,78 @@
 # 14. Karpenter on simulated nodes
 
-> You end up with: Karpenter creating and removing nodes as pods come and go,
-> making the same decisions it would on EKS, on fake nodes that cost nothing.
-
 Run everything from the repo root; every path is relative to it:
 
-```sh
+```bash
 cd ~/repos/personal/kube_local
 ```
 
-## What it is
+## What we're building
 
-Karpenter is a node autoscaler. When pods can't be scheduled, it works out
-what nodes would fit them, picks the cheapest instance types that do, and
-creates them. When nodes are underused, it moves pods off and removes them
-(**consolidation**). Unlike the Cluster Autoscaler, it doesn't scale fixed
-node groups: it chooses each node's shape per decision.
+Karpenter creating and removing nodes as pods come and go, making the same
+decisions it would on EKS, on fake nodes that cost nothing.
+
+**Pods ask for capacity; Karpenter creates nodes to fit them, then removes them.**
+
+**Why:** Karpenter is the node autoscaler on most EKS clusters. NodePools
+and disruption behave the same here, without paying for instances.
+
+![Pending pods, Karpenter picks instance types, a NodeClaim, the KWOK provider delivers a Node, the scheduler binds the pods; later, consolidation removes underused nodes](images/14-karpenter.svg)
+
+## 1. Concepts
+
+When pods can't be scheduled, Karpenter works out what nodes would fit them,
+picks the cheapest instance types that do, and creates them. When nodes are
+underused, it moves pods off and removes them (**consolidation**). Unlike
+the Cluster Autoscaler, it doesn't scale fixed node groups: it chooses each
+node's shape per decision.
 
 | Kind | Says |
 | --- | --- |
 | `NodePool` | What nodes may be created: requirements (arch, zones, instance families), taints, a CPU/memory limit, and disruption rules |
 | `NodeClass` | Cloud-specific settings for those nodes. `EC2NodeClass` on AWS (AMI, subnets, security groups); `KWOKNodeClass` here |
-| `NodeClaim` | One node Karpenter decided to create. It becomes a `Node` once the provider delivers it |
-
-```mermaid
-flowchart LR
-  pending["Pods Pending<br/>(no node fits)"] --> k["Karpenter"]
-  k -->|"bin-pack, pick cheapest types"| nc["NodeClaim"]
-  nc --> prov["Provider<br/>EC2 on AWS, KWOK here"]
-  prov --> node["Node"]
-  node --> sched["Scheduler binds the pods"]
-  k -.->|"underused nodes"| cons["Consolidation:<br/>cordon, drain, delete"]
-```
+| `NodeClaim` | One node Karpenter decided to create. It becomes a Node once the provider delivers it |
 
 **KWOK** (Kubernetes WithOut Kubelet) fakes nodes: they register, report
-capacity and show pods as running, but nothing actually runs. Karpenter's KWOK
-provider uses it in place of EC2, with a catalogue of made-up instance types.
+capacity and show pods as running, but nothing actually runs. Karpenter's
+KWOK provider uses it in place of EC2, with a catalogue of made-up instance
+types.
 
 > [!IMPORTANT]
 > This is the one lesson without a published chart or image. There's no
-> released KWOK build of Karpenter: you build its image from source with `ko`,
-> push it to the local registry, and install the chart from the source tree.
+> released KWOK build of Karpenter: you build its image from source with
+> `ko`, push it to the local registry, and helm-controller installs the
+> chart from Karpenter's Git repository.
 
-## On EKS
+## 2. On EKS
 
-Karpenter with the AWS provider, its published chart, an `EC2NodeClass`, and
-an IAM role to launch instances. The `NodePool` and disruption behaviour you
-learn here carry over unchanged.
+Karpenter with the AWS provider, its published chart, an EC2NodeClass, and
+an IAM role to launch instances. The NodePool and disruption behaviour
+learnt here carry over unchanged.
 
-## Requirements
+## 3. Prerequisites
 
-**In the cluster**: Flux, `infra-dev-config` (lesson 4) and the local
-registry (lesson 8).
+![Prerequisites: Flux and Kustomization infra-dev-config (lesson 4), the local registry (lesson 8); git, go, ko, kwok, make, skopeo, jq, kubectl, helm, flux, sofka or k9s](images/14-prerequisites.svg)
 
-**On your machine**: `git`, `go`, `ko`, `kwok`, `make`, `kubectl`, `helm`,
-`flux`, and `sofka` or `k9s` ([lesson 0](00-tools.md)).
+From [lesson 4](04-cert-manager.md) and [lesson 8](08-registry.md); tools from [lesson 0](00-tools.md). Check them:
 
-## By hand, for comparison
+```bash
+kubectl --context k3d-dev get kustomization infra-dev-config -n flux-system
+curl -s localhost:5050/v2/_catalog | jq
+```
+
+Expected: `infra-dev-config` Ready, and the registry answering.
+
+## 4. By hand, for comparison
 
 > [!NOTE]
 > Read this, don't run it. Flux installs the chart from Karpenter's Git repo
 > below.
 
-By hand, the chart installs from the clone, with the CRDs first and the build's
-tag and digest on the command line:
+By hand, the chart installs from the clone, with the CRDs first and the
+build's tag and digest on the command line:
 
 **Example only: don't run it**
-```sh
+```bash
 kubectl --context k3d-dev apply -f ~/repos/personal/karpenter/kwok/charts/crds
 helm --kube-context k3d-dev upgrade --install karpenter ~/repos/personal/karpenter/kwok/charts -n kube-system \
   --skip-crds -f ~/repos/personal/karpenter/karpenter-values.yaml \
@@ -95,32 +101,34 @@ controller:
     limits: {memory: 1Gi}
 ```
 
-## Install with Flux
+## 5. Configure
 
-Everything is local: on EKS you'd use the AWS provider's published chart
-instead.
+Everything is local: on EKS the AWS provider's published chart replaces it.
 
-| Kind | Name | File |
+| Kind | Name | File or command |
 | --- | --- | --- |
+| KWOK controller | | `make install-kwok`, step 5.2; again after a rebuild |
+| Image | `karpenter/kwok` | `ko build`, step 5.3; again after a rebuild |
 | GitRepository | `kube-system/karpenter` | `infrastructure/dev/karpenter/source.yaml` |
 | HelmRelease | `kube-system/karpenter` | `infrastructure/dev/karpenter/release.yaml` |
 | ConfigMap | `kube-system/karpenter-values-dev` | `infrastructure/dev/karpenter/values.yaml` |
-| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: `GitRepository` in `kube-system` |
 | KWOKNodeClass, NodePool | `default` | `infrastructure/dev-config/karpenter/nodepool.yaml` |
-| Deployment | `default/inflate` | `apps/dev/inflate/inflate.yaml`: test load, removed at the end |
-| KWOK controller, image | | Commands: steps 2 and 3, again after a rebuild |
+| Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: GitRepository in `kube-system` |
 
-Steps 1 to 3 work on a clone of Karpenter in `~/repos/personal/karpenter`. Its
-Makefile uses your *current* context, so set it first:
+Steps 5.1 to 5.3 work on a clone of Karpenter in
+`~/repos/personal/karpenter`. Its Makefile uses the *current* context, so
+set it first:
 
-```sh
+```bash
 kubectl config use-context k3d-dev
 git clone https://github.com/kubernetes-sigs/karpenter ~/repos/personal/karpenter
 ```
 
-### 1. A version that supports Kubernetes 1.36
+### 5.1 A version that supports Kubernetes 1.36
 
-```sh
+**Change:** check out the newest release tag that supports 1.36.
+
+```bash
 git -C ~/repos/personal/karpenter tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head
 KARPENTER_VERSION=$(git -C ~/repos/personal/karpenter tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
 echo "$KARPENTER_VERSION"
@@ -129,19 +137,24 @@ echo "$KARPENTER_VERSION"
 Check the compatibility matrix in its docs supports 1.36 at that version. If
 it doesn't, set `KARPENTER_VERSION` to one from the list that does. Then:
 
-```sh
+```bash
 git -C ~/repos/personal/karpenter checkout "$KARPENTER_VERSION"
 ```
 
-### 2. The KWOK controller
+### 5.2 The KWOK controller
 
-```sh
+**Change:** install the controller that fakes nodes.
+
+```bash
 make -C ~/repos/personal/karpenter install-kwok
 ```
 
-### 3. Build and push the image
+### 5.3 Build and push the image
 
-```sh
+**Change:** build Karpenter's KWOK provider, tagged with the Karpenter
+version, and push it to the local registry. `DIGEST` pins it.
+
+```bash
 cd ~/repos/personal/karpenter   # ko builds the Go module it's in
 KO_DOCKER_REPO=localhost:5050/karpenter ko build -B --tags "$KARPENTER_VERSION" \
   --insecure-registry sigs.k8s.io/karpenter/kwok
@@ -151,18 +164,16 @@ echo "$DIGEST"
 cd ~/repos/personal/kube_local
 ```
 
-The image is tagged with the Karpenter version, and `DIGEST` pins it.
+### 5.4 The chart, from Git
 
-### 4. The chart, from Git
-
-The chart comes from Git, not a chart repository, at the tag from step 1.
-Flux installs the chart's `crds/` itself. The values ConfigMap holds the
-values above plus the image's tag and digest.
+**Change:** a GitRepository at the tag from 5.1, a values ConfigMap with the
+values above plus the image's tag and digest, and a HelmRelease on
+`./kwok/charts`. helm-controller installs the chart's `crds/` itself.
 
 The tag and digest come from your build, so set them again (a new shell
 loses them) and write the source and values from them:
 
-```sh
+```bash
 KARPENTER_VERSION=$(git -C ~/repos/personal/karpenter describe --tags --exact-match)
 DIGEST=$(skopeo inspect --tls-verify=false \
   docker://localhost:5050/karpenter/kwok:"$KARPENTER_VERSION" | jq -r .Digest)
@@ -170,7 +181,7 @@ mkdir -p infrastructure/dev/karpenter
 ```
 
 **Write `infrastructure/dev/karpenter/source.yaml`**
-```sh
+```bash
 cat > infrastructure/dev/karpenter/source.yaml <<EOF
 # infrastructure/dev/karpenter/source.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
@@ -187,7 +198,7 @@ EOF
 ```
 
 **Write `infrastructure/dev/karpenter/values.yaml`**
-```sh
+```bash
 cat > infrastructure/dev/karpenter/values.yaml <<EOF
 # infrastructure/dev/karpenter/values.yaml
 apiVersion: v1
@@ -217,11 +228,13 @@ data:
 EOF
 ```
 
-```sh
+Check the variables were filled in:
+
+```bash
 cat infrastructure/dev/karpenter/source.yaml infrastructure/dev/karpenter/values.yaml
 ```
 
-The release has nothing build-specific:
+The HelmRelease has nothing build-specific:
 
 **Write `infrastructure/dev/karpenter/release.yaml`**
 ```yaml
@@ -244,13 +257,19 @@ spec:
       name: karpenter-values-dev
 ```
 
-### 5. A node class and a pool
+| Field | Why |
+| --- | --- |
+| `spec.chart.spec.chart` | A path inside the GitRepository, not a chart name |
+| `controller.image.repository` | The name pods pull by; ko pushed to `localhost:5050`, the same registry |
+| `controller.image.digest` | Pins the exact build |
 
-The NodePool needs Karpenter's CRDs, so it goes in `infra-dev-config`
-(lesson 4). The taint keeps everything that doesn't ask for fake nodes off
-them:
+### 5.5 A node class and a pool
 
-```sh
+**Change:** a KWOKNodeClass and a NodePool. The NodePool needs Karpenter's
+CRDs, so it goes in Kustomization `infra-dev-config` ([lesson
+4](04-cert-manager.md)).
+
+```bash
 mkdir -p infrastructure/dev-config/karpenter
 ```
 
@@ -284,10 +303,16 @@ spec:
     cpu: 64
 ```
 
-### 6. Failures to Discord
+| Field | Why |
+| --- | --- |
+| `spec.template.spec.taints` | Keeps everything that doesn't ask for fake nodes off them |
+| `spec.limits.cpu` | The most CPU the pool may create in total |
 
-`kube-system` is in the Alert already, but only for Helm kinds. The
-GitRepository needs its own line:
+### 5.6 Failures to Discord
+
+**Problem:** `kube-system` is in the Alert already, but only for Helm kinds.
+
+**Change:** one line for GitRepositories in `kube-system`.
 
 **Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
@@ -388,24 +413,40 @@ spec:
     - { kind: HelmRepository, name: "*", namespace: keda }
 ```
 
-### 7. Push and check
+## 6. Deploy
 
-```sh
+```bash
 git pull
 git add infrastructure/
 git commit -m "Karpenter with Flux"
 git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
 kubectl --context k3d-dev get helmreleases -n kube-system karpenter -w
-kubectl --context k3d-dev get nodepools
 ```
 
-## Iterate
+## 7. Verify
 
-A test load in Git, removed at the end. Its replica count is what makes
-Karpenter act:
+```bash
+kubectl --context k3d-dev get nodepools
+kubectl --context k3d-dev -n kube-system get deploy karpenter
+```
 
-```sh
+Expected: NodePool `default` `READY True`, and Deployment `karpenter`
+available. No NodeClaims yet: nothing has asked for a fake node.
+
+sofka / k9s: `:nodepools`, `:pods kube-system`, `l` on `karpenter`.
+
+## 8. Experiment
+
+### 8.1 A test load
+
+Full steps: every row in the table below needs it, and it leaves Git at the
+end.
+
+**Change:** Deployment `inflate`, 20 pods of 1 CPU, tolerating the `kwok`
+taint. Its replica count is what makes Karpenter act.
+
+```bash
 mkdir -p apps/dev/inflate
 ```
 
@@ -441,29 +482,67 @@ spec:
               cpu: "1"
 ```
 
-```sh
+```bash
 git pull
 git add apps/dev/inflate/inflate.yaml
 git commit -m "Karpenter test load: 20"
 git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
-flux --context k3d-dev reconcile kustomization infra-dev-config
 flux --context k3d-dev reconcile kustomization apps-dev
 kubectl --context k3d-dev get nodeclaims,nodes -w
 ```
 
-```sh
+Expected: NodeClaims appear, each becomes a Node, and the 20 pods run.
+
+```bash
 kubectl --context k3d-dev describe nodeclaims
 ```
 
 Each NodeClaim shows the instance type Karpenter chose and why.
 
-sofka / k9s: `:nodeclaims`, `:nodes`, `d` on a NodeClaim
+sofka / k9s: `:nodeclaims`, `:nodes`, `d` on a NodeClaim.
+
+### 8.2 Changes worth knowing
+
+Each row is one commit, then its revert. Rows change the NodePool in
+`infrastructure/dev-config/karpenter/nodepool.yaml` and the `inflate`
+replicas in `apps/dev/inflate/inflate.yaml`. Try any you like.
+
+| Change | Result |
+| --- | --- |
+| `inflate` 20 → 2, default `consolidationPolicy` | `WhenEmptyOrUnderutilized`: nodes go, and pods may move to pack the rest |
+| `disruption.consolidationPolicy: WhenEmpty`, `consolidateAfter: 30s`; 20 → 2 | Empty nodes go; half-empty ones stay |
+| `limits.cpu: 8`; 20 replicas | Some pods stay `Pending`, and the NodePool's events say the limit was hit |
+| `disruption.budgets: [{nodes: "1"}]`; 20 → 2 | Consolidation removes one node at a time |
+
+> [!TIP]
+> A sofka extra ([lesson 0](00-tools.md)): `X` on a node checks Ready,
+> cordon, taints and pod capacity. On a fake node it shows the `kwok` taint,
+> and during consolidation, the cordon Karpenter put on before draining it.
+
+### 8.3 Remove the test load
+
+**Change:** `inflate` leaves Git. With every row above reverted, the
+NodePool is already 5.5's.
+
+```bash
+git pull
+git rm -r apps/dev/inflate
+git commit -m "Karpenter: drop the test load"
+git push
+flux --context k3d-dev reconcile kustomization flux-system --with-source
+flux --context k3d-dev reconcile kustomization apps-dev
+kubectl --context k3d-dev get nodeclaims,nodes -w
+```
+
+Expected: `prune` deletes `inflate`, and Karpenter removes the empty nodes.
+
+## 9. Troubleshooting
 
 When pods stay `Pending`, find them, ask why, and see what each node has
 promised and what Karpenter thinks:
 
-```sh
+```bash
 kubectl --context k3d-dev -n default get pods --field-selector=status.phase=Pending
 kubectl --context k3d-dev -n default describe pods -l app=inflate
 kubectl --context k3d-dev describe nodes -l karpenter.sh/nodepool=default   # Allocated resources
@@ -474,133 +553,40 @@ sofka / k9s: `ctrl-z` on `:pods default`, `d` on a pod or node;
 `:pods kube-system`, `l` on `karpenter`. sofka extras: `X` on a pod, and
 `:nodes` has `%CPU/R`.
 
-> [!TIP]
-> A sofka extra ([lesson 0](00-tools.md)): `X` on a node checks Ready,
-> cordon, taints and pod capacity. On a fake node it shows the `kwok` taint,
-> and during consolidation, the cordon Karpenter put on before draining it.
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Karpenter pod in `ErrImagePull` for `localhost:5050/...` | The name ko pushes isn't the one pods pull | `controller.image.repository: k3d-registry.localhost:5000/karpenter/kwok` |
+| Cilium's agent "running" on fake nodes | DaemonSets that tolerate every taint land there | Expected; ignore them |
+| A real workload "running" on a fake node | It tolerates `kwok`, or has no taint to stop it | Keep the NodePool's taint; tolerate it only in test loads |
+| Uninstall hangs | NodePools and NodeClaims have finalizers | Delete them before the HelmRelease |
+| Karpenter crashes or ignores the NodePool | The Karpenter tag, its KWOK provider and Kubernetes 1.36 don't line up | Rebuild from a tag the compatibility matrix supports |
+| Pods `Pending`, NodePool events mention a limit | `spec.limits.cpu` reached | Raise it, or lower replicas |
 
-New or changed lines sit between `# ── new ──` and `# ── end new ──`.
+## 10. Exercises
 
-### Changes worth knowing
-
-Each row is one commit, then its revert. What happens is the point; try any you like.
-
-Rows change the NodePool in `infrastructure/dev-config/karpenter/nodepool.yaml`
-and the `inflate` replicas in `apps/dev/inflate/inflate.yaml`.
-
-| Change | What happens |
-| --- | --- |
-| `inflate` 20 → 2, default `consolidationPolicy` | `WhenEmptyOrUnderutilized`: nodes go, and pods may move to pack the rest. |
-| `consolidationPolicy: WhenEmpty`, `consolidateAfter: 30s`; 20 → 2 | Empty nodes go; half-empty ones stay. |
-| `limits.cpu: 8`; 20 replicas | Some pods stay `Pending`, and the NodePool's events say the limit was hit. |
-| `disruption.budgets: [{nodes: "1"}]`; 20 → 2 | Consolidation removes one node at a time. |
-
-### 1. Remove the test load
-
-The NodePool goes back to step 5's, and `inflate` leaves Git:
-
-**Replace `infrastructure/dev-config/karpenter/nodepool.yaml`**
-
-Before:
-```yaml
-# infrastructure/dev-config/karpenter/nodepool.yaml
-apiVersion: karpenter.kwok.sh/v1alpha1
-kind: KWOKNodeClass
-metadata:
-  name: default
----
-apiVersion: karpenter.sh/v1
-kind: NodePool
-metadata:
-  name: default
-spec:
-  template:
-    spec:
-      nodeClassRef:
-        group: karpenter.kwok.sh
-        kind: KWOKNodeClass
-        name: default
-      taints:
-        - key: kwok
-          effect: NoSchedule
-      requirements:
-        - key: kubernetes.io/arch
-          operator: In
-          values: [amd64]
-  limits:
-    cpu: 64
-```
-
-After:
-```yaml
-# infrastructure/dev-config/karpenter/nodepool.yaml
-apiVersion: karpenter.kwok.sh/v1alpha1
-kind: KWOKNodeClass
-metadata:
-  name: default
----
-apiVersion: karpenter.sh/v1
-kind: NodePool
-metadata:
-  name: default
-spec:
-  template:
-    spec:
-      nodeClassRef:
-        group: karpenter.kwok.sh
-        kind: KWOKNodeClass
-        name: default
-      taints:
-        - key: kwok
-          effect: NoSchedule
-      requirements:
-        - key: kubernetes.io/arch
-          operator: In
-          values: [amd64]
-  limits:
-    cpu: 64
-```
-
-```sh
-git pull
-git rm -r apps/dev/inflate
-git add infrastructure/dev-config/karpenter/nodepool.yaml
-git commit -m "Karpenter: drop the test load"
-git push
-flux --context k3d-dev reconcile kustomization flux-system --with-source
-flux --context k3d-dev reconcile kustomization apps-dev
-kubectl --context k3d-dev get nodeclaims,nodes -w
-```
-
-`prune` deletes `inflate`, and Karpenter removes the empty nodes.
-
-## Exercises
-
-1. Explain why Karpenter chose the instance types it did for 20 pods of 1 CPU,
-   then for 20 pods of 3 CPU.
-2. Two NodePools with different `weight`s and requirements, and see which wins.
+1. Explain why Karpenter chose the instance types it did for 20 pods of
+   1 CPU, then for 20 pods of 3 CPU.
+2. Two NodePools with different `weight`s and requirements, and see which
+   wins.
 3. Spread `inflate` across zones with a `topologySpreadConstraint`, and watch
    Karpenter create nodes in each.
 4. Harder: set `expireAfter: 5m` on the NodePool and watch drift and
    expiration replace nodes while a PodDisruptionBudget limits how many
    `inflate` pods can be down at once.
 
-## Where it gets hard
+## 11. Summary
 
-- The name ko pushes (`localhost:5050/...`) isn't the one pods pull
-  (`k3d-registry.localhost:5000/...`). Same image, two hosts.
-- DaemonSets that tolerate every taint (Cilium's agent, for one) land on the
-  fake nodes and show as running. Ignore them.
-- Keep real workloads off fake nodes: they'd be "running" nowhere. The taint
-  does that.
-- Delete NodePools and NodeClaims before uninstalling, or their finalizers
-  hang.
-- Versions must line up: the Karpenter tag, its KWOK provider and Kubernetes
-  1.36.
+- Pending pods make Karpenter create NodeClaims sized to fit; underused
+  nodes are consolidated away.
+- A NodePool sets what may be created and how it's disrupted; the NodeClass
+  is the provider's part.
+- KWOK fakes the nodes; the image is built with `ko` and the chart comes
+  from a GitRepository.
+- [Lesson 15](15-minecraft.md) runs a stateful game server.
 
-## Links
+**Further reading**
 
-- <https://karpenter.sh/docs/concepts/>
-- <https://github.com/kubernetes-sigs/karpenter/tree/main/kwok>
-- <https://karpenter.sh/docs/concepts/disruption/>
-- <https://kwok.sigs.k8s.io/>
+- [Karpenter concepts](https://karpenter.sh/docs/concepts/)
+- [Karpenter KWOK provider](https://github.com/kubernetes-sigs/karpenter/tree/main/kwok)
+- [Karpenter disruption](https://karpenter.sh/docs/concepts/disruption/)
+- [KWOK](https://kwok.sigs.k8s.io/)
