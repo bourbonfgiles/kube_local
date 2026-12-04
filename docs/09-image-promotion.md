@@ -8,27 +8,38 @@ cd ~/repos/personal/kube_local
 
 ## What we're building
 
-Mirroring a tag into the local registry becomes the only manual step of a
-release. Flux's image controllers find the new tag, commit it to this repo,
-and helm-controller upgrades podinfo from that commit.
+Image promotion with Git writeback: a new podinfo tag in the registry ends
+up committed to this repo and running in the cluster.
 
-**Why:** the commit is the deployment. Git history records every release, and
-a rollback is a policy change, not a `helm` command.
+**You mirror the image. Everything after that is automated.**
+
+**Why:** Git stays the source of truth. Flux doesn't patch the running
+Deployment; it changes the file that describes it, so every release and
+every rollback is a commit you can read in `git log`.
 
 ```mermaid
-flowchart LR
-  you["You: skopeo copy 6.7.1"] --> reg["Registry<br/>localhost:5050"]
-  reg -->|"scan"| ir["ImageRepository"]
-  ir --> ip["ImagePolicy<br/>semver >=6.0.0 <7.0.0"]
-  ip -->|"latest: 6.7.1"| iua["ImageUpdateAutomation"]
-  iua -->|"commit tag: 6.7.1"| git["GitHub master"]
-  git -->|"GitRepository + Kustomization"| hr["HelmRelease podinfo"]
-  hr --> pods["Pods on 6.7.1"]
+flowchart TB
+  s1["`**1. Mirror the image**
+You: skopeo copy 6.7.1 into localhost:5050`"]
+  s2["`**2. ImageRepository**
+image-reflector-controller lists the tags every minute`"]
+  s3["`**3. ImagePolicy**
+image-reflector-controller picks the newest in >=6.0.0 <7.0.0`"]
+  s4["`**4. ImageUpdateAutomation**
+image-automation-controller rewrites the marked tag, commits and pushes to master`"]
+  s5["`**5. GitRepository and Kustomization**
+source-controller fetches the commit, kustomize-controller applies the HelmRelease`"]
+  s6["`**6. HelmRelease**
+helm-controller upgrades podinfo: pods run 6.7.1`"]
+  s1 --> s2 --> s3 --> s4 --> s5 --> s6
 ```
 
 ## 1. Concepts
 
-Two Flux controllers, installed by lesson 2's `--components-extra`:
+### The controllers
+
+Two Flux controllers, installed by lesson 2's `--components-extra`, do steps
+2 to 4. The rest are the controllers from [lesson 2](02-flux.md).
 
 | Controller | Kind | Does |
 | --- | --- | --- |
@@ -36,35 +47,72 @@ Two Flux controllers, installed by lesson 2's `--components-extra`:
 | image-reflector-controller | `ImagePolicy` | Picks one tag: newest semver in a range, newest by regex, or alphabetical |
 | image-automation-controller | `ImageUpdateAutomation` | Checks out Git, rewrites every field with a marker, commits and pushes |
 
-### The marker
+### How Flux knows which field to change
 
-A **marker** is a YAML comment on the field to rewrite, naming an ImagePolicy
-as `namespace:name`. The `:tag` suffix writes only the tag:
+A **marker** is a YAML comment on the field to rewrite:
 
 **Example only**
 ```yaml
-tag: 6.7.0 # {"$imagepolicy": "podinfo:podinfo:tag"}
+# apps/base/podinfo/release.yaml
+  values:
+    image:
+      tag: 6.7.0 # {"$imagepolicy": "podinfo:podinfo:tag"}
 ```
 
-image-automation-controller only rewrites fields that carry a marker. A
-marker must be a real comment on a real field, which decides where the tag
-can live.
+The marker tells image-automation-controller:
+
+- Use the ImagePolicy in namespace `podinfo` named `podinfo`
+  (`namespace:name`).
+- Write only the tag (the `:tag` suffix), not the full image reference.
+- Leave every field without a marker alone.
+
+When the ImagePolicy picks `6.7.1`, the controller rewrites `6.7.0` to
+`6.7.1` and commits. That commit is the deployment record.
+
+### What happens when a new tag arrives
+
+The lesson starts on `6.7.0`; lesson 8 already mirrored `6.7.1`.
+
+1. ImageRepository `podinfo` lists the tags and finds `6.7.1`.
+2. ImagePolicy `podinfo` checks it against `>=6.0.0 <7.0.0` and picks it.
+3. ImageUpdateAutomation `podinfo` rewrites the marked tag in
+   `apps/base/podinfo/release.yaml`.
+4. It commits and pushes to `master` as `fluxcdbot`.
+5. source-controller fetches the commit; kustomize-controller applies the
+   changed HelmRelease.
+6. helm-controller upgrades the release, and the Deployment rolls out
+   `6.7.1`.
 
 ### Where the tag lives
 
-Today the tag is in ConfigMap `podinfo-values-dev`, inside
-`data.values.yaml`. That key is a single string field: a marker inside it is
-part of the string, not a comment, so the controller never rewrites it.
+A marker must be a real comment on a real field, which decides where the
+tag can live.
 
-The tag therefore moves to the HelmRelease's `spec.values`, where
-`image.tag` is a field of its own. helm-controller merges values in this
-order, and the last one wins:
+- **Today:** the tag is in ConfigMap `podinfo-values-dev`, inside
+  `data.values.yaml`. That key is one string: a marker inside it is part of
+  the string, not a comment, so the controller never rewrites it.
+- **After this lesson:** the tag is in the HelmRelease's `spec.values`,
+  where `image.tag` is a field of its own. The ConfigMap keeps the image
+  repository.
+
+helm-controller merges values in this order, and the last one wins:
 
 | Order | From | Holds |
 | --- | --- | --- |
 | 1 | ConfigMap `podinfo-values-base` | Values every cluster shares |
 | 2 | ConfigMap `podinfo-values-dev` | The message and the image repository |
 | 3 | HelmRelease `spec.values` | The tag, rewritten by image-automation-controller |
+
+### Rollback is a policy decision
+
+The ImagePolicy, not a person, chooses the tag, so a rollback is a change to
+its range (full table in [Experiment](#8-experiment)):
+
+| `spec.policy.semver.range` | Picks |
+| --- | --- |
+| `>=6.0.0 <7.0.0` | The newest stable 6.x: `6.7.1` |
+| `6.7.0` | Exactly `6.7.0`: Flux commits the older tag, podinfo rolls back |
+| `>=6.0.0-0` | Prereleases too, such as `6.8.0-rc.1` |
 
 ## 2. On EKS
 
