@@ -91,15 +91,27 @@ k3d registry and this cluster's branch.
 | Kind | Name | File |
 | --- | --- | --- |
 | ImageRepository, ImagePolicy, ImageUpdateAutomation | `podinfo` | `apps/dev/podinfo/image.yaml` |
-| HelmRelease, changed | `podinfo` | `apps/base/podinfo/release.yaml`: the tag moves to `spec.values` |
-| ConfigMap, changed | `podinfo-values-dev` | `apps/dev/podinfo/values.yaml`: `image.tag` removed |
+| HelmRelease, changed | `podinfo` | `apps/base/podinfo/release.yaml`: gains `spec.values.image.tag`, with the marker |
+| ConfigMap, changed | `podinfo-values-dev` | `apps/dev/podinfo/values.yaml`: loses `image.tag` |
 | Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: the image objects in `podinfo` |
 
-### 1. Move the tag where Flux can rewrite it
+### 1. Move the tag out of the ConfigMap
 
-A marker inside a ConfigMap's `values.yaml` string is invisible to Flux, so the
-tag goes in the HelmRelease's `spec.values`, which also overrides every
-ConfigMap:
+The tag lives in `podinfo-values-dev` today, and Flux can't rewrite it there.
+To Flux, a ConfigMap's `values.yaml: |` block is one opaque string, so a marker
+inside it is never seen. The marker has to sit on a real YAML field, so the tag
+moves to the HelmRelease's own `spec.values`. It's a move, not an override:
+afterwards the tag is in one place only.
+
+helm-controller merges the values in this order, and the last one wins:
+
+| Order | From | Holds |
+| --- | --- | --- |
+| 1 | ConfigMap `podinfo-values-base` | Values every cluster shares |
+| 2 | ConfigMap `podinfo-values-dev` | The message and the image repository |
+| 3 | `spec.values` | The tag, which Flux owns from now on |
+
+First the HelmRelease gains the tag:
 
 **Replace `apps/base/podinfo/release.yaml`**
 
@@ -152,7 +164,7 @@ spec:
   # ── end new ──
 ```
 
-And take `tag` out of `podinfo-values-dev`, leaving the repository:
+Then `podinfo-values-dev` loses it, keeping the repository:
 
 **Replace `apps/dev/podinfo/values.yaml`**
 
@@ -421,7 +433,15 @@ End on `">=6.0.0 <7.0.0"`.
 
 - The marker must be on the same line as the value, and name the policy's
   namespace and name exactly. A typo means nothing happens, with no error.
-- A tag left in a values ConfigMap is silently overridden by `spec.values`.
+- A tag set in a values ConfigMap loses to `spec.values`, so changing it
+  there does nothing, with no error. The tag lives only in `release.yaml`.
+- The marker is in `apps/base/`, which every cluster shares, so a second
+  cluster would get dev's tag. Then move the value out of base: `tag:
+  ${podinfo_tag}` in `release.yaml`, `podinfo_tag: 6.7.0 # {"$imagepolicy":
+  "podinfo:podinfo:tag"}` under `postBuild.substitute` in each cluster's
+  `clusters/<name>/apps.yaml`, and each automation's `update.path` at
+  `./clusters/<name>`. A Kustomization patch doesn't work: its marker is
+  inside a string again.
 - The reflector polls on its `interval`; nothing happens instantly.
   `flux --context k3d-dev reconcile image repository podinfo -n podinfo`
   forces a scan.
