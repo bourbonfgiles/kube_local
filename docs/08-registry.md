@@ -59,7 +59,7 @@ rule or a pipeline running the same `skopeo copy`.
 
 ![Prerequisites: the registry container from dotfiles and podinfo from lesson 2; skopeo, curl, jq, kubectl, sofka or k9s](images/08-prerequisites.svg)
 
-podinfo from [lesson 2](02-flux.md); tools from [lesson 0](00-tools.md). `skopeo` is in the Bazzite base image (`brew install skopeo` on macOS). Check the registry:
+podinfo from [lesson 2](02-flux.md); tools from [lesson 0](00-tools.md). `skopeo` is in the Fedora Silverblue base image (`brew install skopeo` on macOS). Check the registry:
 
 ```bash
 curl -s localhost:5050/v2/_catalog | jq
