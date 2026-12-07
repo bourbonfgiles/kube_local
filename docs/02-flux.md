@@ -512,7 +512,7 @@ so Cilium's chart version and values come from Git from then on.
 | `infrastructure/base/cilium/source.yaml` | HelmRepository `cilium` in `kube-system` |
 | `infrastructure/base/cilium/release.yaml` | HelmRelease `cilium` in `kube-system`, chart `1.20.3` |
 | `infrastructure/base/cilium/values.yaml` | ConfigMap `cilium-values-base`: settings you'd also use on EKS |
-| `infrastructure/dev/cilium/values.yaml` | ConfigMap `cilium-values-dev`: k3d-only settings, plus `k8sServiceHost` |
+| `infrastructure/dev/cilium/values.yaml` | ConfigMap `cilium-values-dev`: k3d-only settings, plus `k8sServiceHost` from ConfigMap `cluster-vars` |
 
 **Replace `clusters/dev/infrastructure.yaml`**
 
@@ -575,6 +575,10 @@ spec:
     name: flux-system
   path: ./infrastructure/dev
   prune: true
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
 # ── end new ──
 ```
 
@@ -656,7 +660,10 @@ metadata:
 data:
   values.yaml: |
     # kube-proxy is disabled, so Cilium needs the API server address directly.
-    k8sServiceHost: k3d-dev-serverlb
+    # The server node's IP, from ConfigMap cluster-vars (bootstrap.sh): a name
+    # would need Podman's DNS, which can lag at start and leave the operator
+    # without Gateway API.
+    k8sServiceHost: ${K8S_SERVICE_HOST}
     k8sServicePort: 6443
 
     # Native routing would need pod CIDR routes on every node; k3d doesn't add them.
@@ -683,9 +690,17 @@ data:
       mode: kubernetes
 ```
 
-The ConfigMaps hold what `bootstrap.sh` installed. `bootstrap.sh` passes
-`k8sServiceHost` with `--set`; under Flux every value comes from the
-HelmRelease, so it's written out in the dev ConfigMap.
+The ConfigMaps hold what `bootstrap.sh` installed, except `k8sServiceHost`:
+the server node's IP depends on the cluster, not on Git. `bootstrap.sh` saved
+it in ConfigMap `flux-system/cluster-vars` and passed it with `--set`. Here
+kustomize-controller fills `${K8S_SERVICE_HOST}` from that ConfigMap
+(Kustomization `infra-dev`, `spec.postBuild.substituteFrom`), so a rebuilt
+cluster with a different IP needs no commit.
+
+| Field | Why |
+| --- | --- |
+| `spec.postBuild.substituteFrom` | Each key of `cluster-vars` replaces `${KEY}` in every manifest under `./infrastructure/dev` before it's applied. |
+| The IP, not `k3d-dev-serverlb` | The name needs Podman's DNS, which can lag when `kube-up` starts the nodes. If the operator can't reach the API server when it starts, it decides the Gateway API CRDs are missing and every HTTPS route fails until it restarts. |
 
 From now on these ConfigMaps are the only copy of Cilium's values.
 `bootstrap.sh` reads them, and the chart version from `release.yaml`, so a

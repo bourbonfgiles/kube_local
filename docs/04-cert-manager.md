@@ -278,6 +278,10 @@ spec:
     name: flux-system
   path: ./infrastructure/dev
   prune: true
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
 ```
 
 After:
@@ -319,6 +323,10 @@ spec:
     name: flux-system
   path: ./infrastructure/dev
   prune: true
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars
 # ── new ──
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1

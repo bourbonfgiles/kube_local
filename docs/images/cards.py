@@ -475,7 +475,7 @@ flow('readme-gitops', 'This repo, run by Flux', [
 flow('readme-bootstrap', 'What bootstrap.sh does', [
     ('1. Empty cluster', 'kube-create, from dotfiles', 'Nodes NotReady: no CNI', C),
     ('2. Gateway API CRDs', 'pinned in bootstrap.sh', 'Before Cilium, so its Gateway controller starts', C),
-    ('3. Cilium', 'Flux\'s version and values', 'The HelmRelease pin and both values ConfigMaps', C),
+    ('3. Cilium', 'Flux\'s version and values', 'Server IP saved in ConfigMap cluster-vars', C),
     ('4. Nodes Ready', 'lb-ipam.yaml', 'The LoadBalancer pool applied', C),
     ('5. TSIG key and BIND', 'kube.internal', 'DNS for routes', C),
     ('6. Ready for Flux', 'lesson 2', 'Everything after this is Git', D),
