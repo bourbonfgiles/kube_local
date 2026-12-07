@@ -330,6 +330,7 @@ Expected: `NotFound`: `prune` deleted it.
 | An empty file under `secrets/` | An encrypt failed, usually because `.sops.yaml` still has the `age1...` placeholders | Fix `.sops.yaml`; `grep -L '^sops:' secrets/dev/*.yaml` before `git add` |
 | "no key could decrypt" on your machine | `SOPS_AGE_KEY_CMD` is unset or the keyring is locked (over SSH, say), so sops falls back to `~/.config/sops/age/keys.txt` | Unlock the keyring; check `echo $SOPS_AGE_KEY_CMD` |
 | The same error with `SOPS_AGE_KEY_CMD` set | sops runs it without a shell, so a pipe in it fails | Keep it one command |
+| Under Hyprland, `secret-tool lookup service sops-age` prints nothing | No keyring is running: GNOME's session starts `oo7-daemon` (the Secret Service), Hyprland doesn't | Dotfiles' `hyprland.lua` starts it at login, so log in again. `busctl --user list \| grep org.freedesktop.secrets` shows it running |
 
 ## 10. Exercises
 
