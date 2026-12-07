@@ -9,7 +9,10 @@ metadata:
 data:
   values.yaml: |
     # kube-proxy is disabled, so Cilium needs the API server address directly.
-    k8sServiceHost: k3d-dev-serverlb
+    # The server node's IP, from ConfigMap cluster-vars (bootstrap.sh): a name
+    # would need Podman's DNS, which can lag at start and leave the operator
+    # without Gateway API.
+    k8sServiceHost: ${K8S_SERVICE_HOST}
     k8sServicePort: 6443
 
     # Native routing would need pod CIDR routes on every node; k3d doesn't add them.

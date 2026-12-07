@@ -48,7 +48,7 @@
   <rect class="card" x="24.0" y="308" width="852.0" height="84" rx="10"/>
   <text class="title c" x="450.0" y="336">3. Cilium</text>
   <text class="ctrl c" x="450.0" y="358">Flux&#x27;s version and values</text>
-  <text class="desc c" x="450.0" y="378">The HelmRelease pin and both values ConfigMaps</text>
+  <text class="desc c" x="450.0" y="378">Server IP saved in ConfigMap cluster-vars</text>
   <path class="arrow" d="M450.0 400 V418"/>
   <path class="tip" d="M444.0 418 L456.0 418 L450.0 426 Z"/>
   <rect class="card" x="24.0" y="432" width="852.0" height="84" rx="10"/>

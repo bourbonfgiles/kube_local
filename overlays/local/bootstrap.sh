@@ -17,6 +17,17 @@ for crd in gatewayclasses gateways httproutes referencegrants grpcroutes backend
   kubectl --context "${CONTEXT}" apply --server-side -f "${CRDS}/gateway.networking.k8s.io_${crd}.yaml"
 done
 
+# Cilium reaches the API server by the server node's IP, not k3d's load
+# balancer name: Podman's DNS can lag at start. kube-create pins the IP; Flux
+# reads it from this ConfigMap.
+SERVER_IP="$(kubectl --context "${CONTEXT}" get nodes -l node-role.kubernetes.io/control-plane \
+  -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')"
+kubectl --context "${CONTEXT}" create namespace flux-system --dry-run=client -o yaml |
+  kubectl --context "${CONTEXT}" apply -f -
+kubectl --context "${CONTEXT}" -n flux-system create configmap cluster-vars \
+  --from-literal=K8S_SERVICE_HOST="${SERVER_IP}" --dry-run=client -o yaml |
+  kubectl --context "${CONTEXT}" apply -f -
+
 # The same values Flux merges: its two ConfigMaps, base then cluster.
 VALUES="$(mktemp -d)"
 trap 'rm -rf "${VALUES}"' EXIT
@@ -44,7 +55,7 @@ helm upgrade --install cilium cilium/cilium \
   --namespace kube-system \
   --values "${VALUES}/base.yaml" \
   --values "${VALUES}/${CLUSTER}.yaml" \
-  --set k8sServiceHost="${CONTEXT}-serverlb" \
+  --set k8sServiceHost="${SERVER_IP}" \
   ${NO_MONITORS[@]+"${NO_MONITORS[@]}"}
 
 cilium status --context "${CONTEXT}" --wait --wait-duration 10m

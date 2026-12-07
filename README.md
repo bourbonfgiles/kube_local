@@ -104,7 +104,7 @@ Local (`infrastructure/dev/cilium/values.yaml`):
 
 | Setting | Why |
 | --- | --- |
-| `k8sServiceHost: k3d-dev-serverlb`, `k8sServicePort: 6443`; `bootstrap.sh` sets the host from the context | No kube-proxy, so Cilium needs the API server address directly. |
+| `k8sServiceHost: ${K8S_SERVICE_HOST}`, `k8sServicePort: 6443`; `bootstrap.sh` puts the server node's IP in ConfigMap `flux-system/cluster-vars`, and Kustomization `infra-dev` substitutes it (`spec.postBuild.substituteFrom`) | No kube-proxy, so Cilium needs the API server address directly. An IP, because `k3d-dev-serverlb` needs Podman's DNS, which can lag at start and leave the operator without Gateway API. |
 | `routingMode: tunnel`, vxlan | k3d doesn't install pod CIDR routes on nodes. |
 | `l2announcements.enabled` | Stands in for a cloud load balancer, with `lb-ipam.yaml`. |
 | `cgroup.autoMount.enabled: false`, `cgroup.hostRoot: /sys/fs/cgroup` | k3d nodes don't propagate mounts; without this, ClusterIPs fail with `network is unreachable`. |
