@@ -366,6 +366,7 @@ grid('09-policy-picks', 'Which tag each ImagePolicy picks', ['6.7.0', '6.7.1', '
 ])
 checklist('09-prerequisites', 'In the cluster', [
     ('Both image controllers', 'image-reflector-controller and image-automation-controller in the FluxInstance', 'Lesson 6'),
+    ('Flux syncs only signed commits', 'Secret flux-system/git-signers', 'Lesson 6'),
     ('A deploy key with write access', 'Secret flux-system/flux-system; on GitHub, Allow write access ticked', 'Lesson 2'),
     ('podinfo from the local registry', '6.7.0 running from the mirror, 6.7.1 already mirrored', 'Lesson 8'),
 ], YOURS, ['skopeo', 'flux', 'kubectl', 'git', TUI])

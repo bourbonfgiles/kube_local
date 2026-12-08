@@ -640,8 +640,15 @@ kubectl --context k3d-dev -n flux-system get gitrepository flux-system \
   -o jsonpath='{.status.conditions[?(@.type=="SourceVerified")].message}{"\n"}'
 ```
 
-Expected: a message that the commit's signature was verified, naming the
-key's fingerprint. Merged through a PR, that's GitHub's key.
+**Example only: expected output**
+```text
+verified signature of
+	- commit 'a9faf1f213a32ca61c59cecf13d10d7231a8eb36' with key 'B5690EEEBB952194'
+```
+
+The commit is your merge; key `B5690EEEBB952194` is GitHub's web-flow key,
+because the PR's merge commit is GitHub's. A commit you push yourself shows
+your SSH key's fingerprint instead.
 
 sofka / k9s: `:gitrepositories flux-system`, `d` on `flux-system`
 
@@ -655,7 +662,7 @@ Open `https://flux.kube.internal`:
 | What podinfo depends on | HelmRelease `podinfo`, its graph | sofka `:gitops`; `flux --context k3d-dev trace` |
 | What changed, in order | A Kustomization's history | `flux --context k3d-dev events -A` |
 | The Flux install itself | The FluxInstance and report | `kubectl --context k3d-dev get fluxreport -n flux-system flux -o yaml` |
-| Whose signature HEAD carries | GitRepository `flux-system` | `kubectl --context k3d-dev -n flux-system get gitrepository flux-system -o jsonpath='{.status.sourceVerificationFingerprint}'` |
+| Whose signature HEAD carries | GitRepository `flux-system`, condition `SourceVerified` | `kubectl --context k3d-dev -n flux-system get gitrepository flux-system -o jsonpath='{.status.conditions[?(@.type=="SourceVerified")].message}'` |
 
 The UI is good at the whole estate and what depends on what. sofka stays
 faster for one broken thing.
