@@ -89,7 +89,7 @@ mistake:
 
 `hubble` takes no context: it talks to the port-forward that
 `cilium --context k3d-dev hubble port-forward` opens. `dig`, `curl`, `skopeo`,
-`sops` and `mkcert` don't talk to the Kubernetes API at all.
+`sops` and `openssl` don't talk to the Kubernetes API at all.
 
 A pod shell is `kubectl exec -it`, or `s` on the pod in sofka or k9s.
 
@@ -105,7 +105,7 @@ lesson lists the ones it needs.
 | `flux` | 2 onwards | dotfiles brewfile (`fluxcd/tap`) |
 | `git`, `curl`, `jq` | All | dotfiles brewfile |
 | `dig` | 3 | Fedora Silverblue base image |
-| `mkcert` | 4 | dotfiles brewfile |
+| `openssl` | 4, 5 | Fedora Silverblue base image (brew's, first on your PATH, works too) |
 | `/usr/bin/trust` | 4 | Fedora Silverblue base image (brew's `trust` is a different tool) |
 | `sops`, `age`, `age-keygen` | 5 | dotfiles brewfile (`age-keygen` comes with `age`) |
 | `skopeo` | 8, 9 | Fedora Silverblue base image |

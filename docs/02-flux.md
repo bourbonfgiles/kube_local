@@ -75,7 +75,7 @@ cluster would get `clusters/eks/` pointing at the same `base/` folders plus
 | Put the file in | When |
 | --- | --- |
 | `base/` | Every cluster has the object, even when one field differs: make that field a variable |
-| `dev/` | The object itself is specific to this cluster: the mkcert CA issuer, the KWOK build of Karpenter, the k3d registry |
+| `dev/` | The object itself is specific to this cluster: the private CA's issuer, the KWOK build of Karpenter, the k3d registry |
 
 ### Layers
 

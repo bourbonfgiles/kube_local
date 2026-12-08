@@ -266,7 +266,7 @@ checklist('03-prerequisites', 'In the cluster', [
 flow('04-cert-manager', 'From a Gateway annotation to HTTPS', [
     ('1. Gateway web', 'HTTPS listener *.kube.internal', 'Annotated cert-manager.io/cluster-issuer: local-ca', C),
     ('2. Certificate', 'cert-manager', 'Created from the Gateway\'s annotation', C),
-    ('3. ClusterIssuer local-ca', 'cert-manager', 'Signs with Secret local-ca: your mkcert CA', C),
+    ('3. ClusterIssuer local-ca', 'cert-manager', 'Signs with Secret local-ca: your CA, limited to .internal', C),
     ('4. Secret wildcard-tls', 'tls.crt, tls.key', 'Named in the listener\'s certificateRefs', C),
     ('5. HTTPS in Zen', 'https://podinfo.kube.internal', 'Trusted, because the CA is in every store', D),
 ])
@@ -277,7 +277,7 @@ checklist('04-trust-stores', 'Three trust stores, and each needs the CA', [
 ])
 checklist('04-prerequisites', 'In the cluster', [
     ('Flux and ExternalDNS', 'Names resolve: podinfo.kube.internal is 10.89.0.200', 'Lesson 3'),
-], YOURS, ['mkcert', '/usr/bin/trust', 'openssl', 'kubectl', 'helm', 'flux', 'curl', 'jq', 'Zen', TUI])
+], YOURS, ['openssl', '/usr/bin/trust', 'kubectl', 'helm', 'flux', 'curl', 'jq', 'Zen', TUI])
 
 # 5. SOPS
 flow('05-sops', 'A Secret through SOPS', [
@@ -290,7 +290,7 @@ checklist('05-prerequisites', 'In the cluster', [
     ('Secret external-dns/externaldns-tsig', 'Made by hand; this lesson moves it into Git', 'Lesson 3'),
     ('Secret cert-manager/local-ca', 'Made by hand; this lesson moves it into Git', 'Lesson 4'),
     ('SOPS_AGE_KEY_CMD set', 'Reads your key from the keyring', 'dotfiles'),
-], YOURS, ['sops', 'age', 'age-keygen', 'secret-tool', 'mkcert', 'kubectl', 'flux', 'git', TUI])
+], YOURS, ['sops', 'age', 'age-keygen', 'secret-tool', 'openssl', 'kubectl', 'flux', 'git', TUI])
 
 # 6. Flux Operator
 flow('06-flux-operator', 'Flux run by Flux Operator', [
@@ -310,6 +310,7 @@ checklist('06-prerequisites', 'In the cluster', [
     ('DNS names for routes', 'flux.kube.internal resolves', 'Lesson 3'),
     ('SOPS', 'For the Discord webhook URL', 'Lesson 5'),
     ('A Discord webhook URL', 'Server Settings, Integrations, Webhooks, New Webhook', 'Discord'),
+    ('Commits signed with your SSH key', 'The key also added on GitHub as a signing key', 'dotfiles'),
 ], YOURS, ['kubectl', 'helm', 'flux', 'hubble', 'git', 'curl', 'sops', TUI])
 
 # 7. Monitoring

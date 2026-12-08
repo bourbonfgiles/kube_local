@@ -57,14 +57,14 @@
   <text class="chipt c" x="206.0" y="376">age-keygen</text>
   <rect class="chip" x="270.5" y="354" width="117.5" height="34" rx="17"/>
   <text class="chipt c" x="329.25" y="376">secret-tool</text>
-  <rect class="chip" x="398.0" y="354" width="75.0" height="34" rx="17"/>
-  <text class="chipt c" x="435.5" y="376">mkcert</text>
-  <rect class="chip" x="483.0" y="354" width="83.5" height="34" rx="17"/>
-  <text class="chipt c" x="524.75" y="376">kubectl</text>
-  <rect class="chip" x="576.5" y="354" width="58.0" height="34" rx="17"/>
-  <text class="chipt c" x="605.5" y="376">flux</text>
-  <rect class="chip" x="644.5" y="354" width="49.5" height="34" rx="17"/>
-  <text class="chipt c" x="669.25" y="376">git</text>
-  <rect class="chip" x="704.0" y="354" width="126.0" height="34" rx="17"/>
-  <text class="chipt c" x="767.0" y="376">sofka or k9s</text>
+  <rect class="chip" x="398.0" y="354" width="83.5" height="34" rx="17"/>
+  <text class="chipt c" x="439.75" y="376">openssl</text>
+  <rect class="chip" x="491.5" y="354" width="83.5" height="34" rx="17"/>
+  <text class="chipt c" x="533.25" y="376">kubectl</text>
+  <rect class="chip" x="585.0" y="354" width="58.0" height="34" rx="17"/>
+  <text class="chipt c" x="614.0" y="376">flux</text>
+  <rect class="chip" x="653.0" y="354" width="49.5" height="34" rx="17"/>
+  <text class="chipt c" x="677.75" y="376">git</text>
+  <rect class="chip" x="712.5" y="354" width="126.0" height="34" rx="17"/>
+  <text class="chipt c" x="775.5" y="376">sofka or k9s</text>
 </svg>

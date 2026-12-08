@@ -9,8 +9,8 @@ cd ~/repos/personal/kube_local
 ## What we're building
 
 Flux managed by Flux Operator from a FluxInstance in Git, the bootstrap
-files gone, the Flux Web UI at `https://flux.kube.internal`, and every Flux
-failure posted to a Discord channel.
+files gone, the Flux Web UI at `https://flux.kube.internal`, every Flux
+failure posted to a Discord channel, and Flux syncing only signed commits.
 
 **Flux upgrades itself from Git, and tells you when anything fails.**
 
@@ -75,6 +75,23 @@ it events, and it forwards the ones an Alert selects.
 The webhook URL is a credential: anyone who has it can post to the channel.
 It goes in Git through SOPS ([lesson 5](05-sops.md)), like the TSIG key.
 
+### Only signed commits
+
+Anyone who can push to `master` changes the cluster. source-controller can
+refuse a commit that isn't signed by a key you trust: GitRepository
+`spec.verify`. Nothing new is fetched until a trusted commit arrives; what's
+already applied stays.
+
+| Term | Means |
+| --- | --- |
+| `spec.verify.mode: HEAD` | Check the commit `master` points at, the one Flux would apply. `Tag` and `TagAndHEAD` check tags instead |
+| `spec.verify.secretRef` | A Secret of public keys: keys ending `.asc` hold PGP keys, `.sshpub` SSH keys |
+| GitHub's web-flow key | When you merge a PR, GitHub makes the merge commit and signs it with its own PGP key, so `master`'s HEAD is usually signed by GitHub, not you |
+| Condition `SourceVerified` | On the GitRepository: `True` when HEAD's signature matched a key |
+
+The operator writes GitRepository `flux-system`, so the field goes on it as
+a FluxInstance `spec.kustomize.patches` entry.
+
 ## 2. On EKS
 
 The same chart and the same FluxInstance, which is why it's worth learning
@@ -83,14 +100,15 @@ here: it's how Flux is increasingly installed in production. What differs:
 | | Here | On EKS |
 | --- | --- | --- |
 | Web UI access | Default: read-only, no login | `OAuth2` with OIDC (Entra, Okta, Keycloak, Dex), `baseURL` set, IdP groups bound to `flux-web-user` / `flux-web-admin` |
-| Exposure | HTTPRoute on Gateway `web`, mkcert TLS | An internal ALB through the AWS Load Balancer Controller, an ACM certificate |
+| Exposure | HTTPRoute on Gateway `web`, the private CA's TLS | An internal ALB through the AWS Load Balancer Controller, an ACM certificate |
 | Sync source | GitRepository with a deploy key | The same, or an OCI artifact in ECR (`sync.kind: OCIRepository`, `sync.provider: aws`) with no key in the cluster |
 | Reaching the UI pod | A CiliumNetworkPolicy for the Gateway (below) | The ALB targets pod IPs from the VPC, so the policy allows the VPC's CIDR instead |
 | Alerts | A Discord webhook, its URL in a SOPS Secret | Slack, Teams or PagerDuty; the URL from SOPS with KMS, or External Secrets. `eventMetadata.cluster` tells the clusters apart in one channel |
+| Trusted source | GitRepository `spec.verify` on signed commits | The same, plus branch rules requiring signed commits; or an OCI artifact signed with cosign and checked by OCIRepository `spec.verify` |
 
 ## 3. Prerequisites
 
-![Prerequisites: the HTTPS Gateway and infra-dev-config (lesson 4), DNS names (lesson 3), SOPS (lesson 5), a Discord webhook URL; kubectl, helm, flux, hubble, git, curl, sops, sofka or k9s](images/06-prerequisites.svg)
+![Prerequisites: the HTTPS Gateway and infra-dev-config (lesson 4), DNS names (lesson 3), SOPS (lesson 5), a Discord webhook URL, commits signed with your SSH key (dotfiles); kubectl, helm, flux, hubble, git, curl, sops, sofka or k9s](images/06-prerequisites.svg)
 
 From [lesson 3](03-external-dns.md), [lesson 4](04-cert-manager.md) and [lesson 5](05-sops.md); tools from [lesson 0](00-tools.md). Check the version Flux runs now. The FluxInstance pins the same minor, so the hand-over isn't also an upgrade:
 
@@ -99,6 +117,19 @@ flux --context k3d-dev version
 ```
 
 Expected: the `flux` CLI and every controller on the same minor.
+
+Check git signs your commits with your SSH key (the dotfiles `gitconfig`
+sets `gpg.format ssh` and `commit.gpgsign`), and that the same key is on
+GitHub under Settings > SSH and GPG keys as a **Signing key**:
+
+```bash
+git config --get gpg.format
+git log --show-signature -1 --format=%h
+```
+
+Expected: `ssh`, then `Good "git" signature` for your email; if HEAD is a
+merge GitHub made, a PGP `Good signature` only if you've imported GitHub's
+key, otherwise `Can't check signature`. Either is fine.
 
 **In Discord:** a server where you can manage webhooks, and a channel for the
 alerts. Server Settings > Integrations > Webhooks > New Webhook, pick the
@@ -137,11 +168,13 @@ lists every key.
 | Removed | The bootstrap files | `clusters/dev/flux-system/` |
 | Secret, encrypted | `flux-system/discord-webhook` | `secrets/dev/flux-discord-webhook.yaml` |
 | Provider, Alert | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml` |
+| Secret | `flux-system/git-signers` | `infrastructure/dev-config/flux/git-signers.yaml` |
+| FluxInstance, changed | `flux-system/flux` | `infrastructure/dev-config/flux/instance.yaml` |
 
 > [!IMPORTANT]
-> Four commits, in this order, each checked before the next: the operator
-> and the UI, the FluxInstance, the bootstrap files' removal, then the
-> Discord alerts.
+> Five commits, in this order, each checked before the next: the operator
+> and the UI, the FluxInstance, the bootstrap files' removal, the Discord
+> alerts, then signed commits only.
 
 ### 5.1 The operator and the UI
 
@@ -486,6 +519,132 @@ test.
 
 sofka / k9s: `:providers flux-system`, `:alerts flux-system`
 
+### 5.5 Only signed commits
+
+**Problem:** anyone who can push to `master` deploys, and nothing checks
+who made the commit.
+
+**Change:** Secret `git-signers` with the keys you trust, and a FluxInstance
+patch adding `spec.verify` to GitRepository `flux-system`. The keys are
+public, so the Secret isn't encrypted. Both go in one commit, so the patch
+never names a Secret that doesn't exist yet:
+
+```bash
+kubectl --context k3d-dev -n flux-system create secret generic git-signers \
+  --from-literal=github.asc="$(curl -fsSL https://github.com/web-flow.gpg)" \
+  --from-literal=bourbonfgiles.sshpub="$(cut -d' ' -f1,2 ~/.ssh/id_ed25519.pub)" \
+  --dry-run=client -o yaml > infrastructure/dev-config/flux/git-signers.yaml
+```
+
+| Key | Why |
+| --- | --- |
+| `github.asc` | GitHub's web-flow key, which signs the merge commits it makes. It holds GitHub's current key and its expired one |
+| `bourbonfgiles.sshpub` | Your key, for commits you push to `master` yourself. `cut` drops the key's comment, your email |
+
+**Replace `infrastructure/dev-config/flux/instance.yaml`**
+
+Before:
+```yaml
+# infrastructure/dev-config/flux/instance.yaml
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+spec:
+  distribution:
+    # The minor Flux runs now (`flux version`); bump it in Iterate
+    version: "2.10.x"
+    registry: ghcr.io/fluxcd
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+    - notification-controller
+    - image-reflector-controller
+    - image-automation-controller
+  cluster:
+    type: kubernetes
+    multitenant: false
+    networkPolicy: true
+    domain: cluster.local
+  sync:
+    kind: GitRepository
+    url: ssh://git@github.com/bourbonfgiles/kube_local
+    ref: refs/heads/master
+    path: clusters/dev
+    pullSecret: flux-system
+    interval: 1m
+```
+
+After:
+```yaml
+# infrastructure/dev-config/flux/instance.yaml
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+spec:
+  distribution:
+    # The minor Flux runs now (`flux version`); bump it in Iterate
+    version: "2.10.x"
+    registry: ghcr.io/fluxcd
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+    - notification-controller
+    - image-reflector-controller
+    - image-automation-controller
+  cluster:
+    type: kubernetes
+    multitenant: false
+    networkPolicy: true
+    domain: cluster.local
+  sync:
+    kind: GitRepository
+    url: ssh://git@github.com/bourbonfgiles/kube_local
+    ref: refs/heads/master
+    path: clusters/dev
+    pullSecret: flux-system
+    interval: 1m
+  # ── new ──
+  kustomize:
+    patches:
+      # Fetch only commits signed by a key in Secret git-signers
+      - target:
+          kind: GitRepository
+          name: flux-system
+        patch: |
+          - op: add
+            path: /spec/verify
+            value:
+              mode: HEAD
+              secretRef:
+                name: git-signers
+  # ── end new ──
+```
+
+| Field | Why |
+| --- | --- |
+| `spec.kustomize.patches[].target` | The object the operator generates from `spec.sync`, which has no `verify` field of its own |
+| `patch` | A JSON patch that adds `spec.verify` to it |
+
+```bash
+git add infrastructure/dev-config/flux/
+git commit -m "Flux syncs only signed commits"
+git push
+flux --context k3d-dev reconcile kustomization infra-dev-config --with-source
+kubectl --context k3d-dev -n flux-system get gitrepository flux-system \
+  -o jsonpath='{.status.conditions[?(@.type=="SourceVerified")].message}{"\n"}'
+```
+
+Expected: a message that the commit's signature was verified, naming the
+key's fingerprint. Merged through a PR, that's GitHub's key.
+
+sofka / k9s: `:gitrepositories flux-system`, `d` on `flux-system`
+
 ## 6. Verify
 
 Open `https://flux.kube.internal`:
@@ -496,6 +655,7 @@ Open `https://flux.kube.internal`:
 | What podinfo depends on | HelmRelease `podinfo`, its graph | sofka `:gitops`; `flux --context k3d-dev trace` |
 | What changed, in order | A Kustomization's history | `flux --context k3d-dev events -A` |
 | The Flux install itself | The FluxInstance and report | `kubectl --context k3d-dev get fluxreport -n flux-system flux -o yaml` |
+| Whose signature HEAD carries | GitRepository `flux-system` | `kubectl --context k3d-dev -n flux-system get gitrepository flux-system -o jsonpath='{.status.sourceVerificationFingerprint}'` |
 
 The UI is good at the whole estate and what depends on what. sofka stays
 faster for one broken thing.
@@ -512,6 +672,7 @@ you like.
 | `suspend: true` on the Alert | `infrastructure/dev-config/flux/notifications.yaml` | Silence while breaking things on purpose. Events during it are dropped, not queued |
 | Delete `gateway-policy.yaml` | `infrastructure/base/flux-operator/gateway-policy.yaml` | The UI hangs, then `503`. `hubble observe --namespace flux-system --verdict DROPPED` shows `ingress` → `flux-operator` dropped. Put it back |
 | Remove `image-automation-controller` from `components` | `infrastructure/dev-config/flux/instance.yaml` | The operator deletes that Deployment within a reconcile. Put it back before lesson 9 |
+| An unsigned commit straight to `master`: `git commit --no-gpg-sign --allow-empty -m unsigned`, then `git push`. Only if `master`'s branch rules allow direct pushes | None | GitRepository `flux-system` goes not Ready with `SourceVerified` `False`, Discord gets the error, and every Kustomization stays on the last verified commit. Recover with a signed one: `git commit --allow-empty -m signed`, then `git push` |
 | `web.config` with `authentication.type: Anonymous`, `anonymous.groups: [flux-web-admins]`, plus a ClusterRoleBinding of `flux-web-admins` to `flux-web-admin` | `infrastructure/dev/flux-operator/values.yaml`, a new file beside it | Reconcile, suspend and resume buttons appear for everyone who reaches the page. Bound to `flux-web-user` instead, it can read Secrets, which the default can't |
 
 ## 8. Troubleshooting
@@ -525,6 +686,8 @@ you like.
 | A failure posts nothing | Its namespace isn't in the Alert's `eventSources`: `*` doesn't cross namespaces | Each later lesson adds its namespaces; podinfo's lines go in lesson 10 |
 | Something is stuck but nothing posts | Errors only: a `dependsOn` that's never met isn't a failure | Check the UI or `flux --context k3d-dev get all -A --status-selector ready=false` |
 | Silence, and Flux is down | If Flux or notification-controller is down, nothing posts | Watch Flux from outside it: [lesson 7](07-monitoring.md)'s Alertmanager can |
+| GitRepository `flux-system` not Ready, `SourceVerified` `False` | HEAD is unsigned, or signed by a key not in `git-signers`: another machine's, or a new GitHub key | Push a commit signed by a listed key. For a new key, add it to `git-signers.yaml` and merge that from a PR, so GitHub signs it |
+| On a new cluster, GitRepository `flux-system` never becomes Ready | The FluxInstance asks for `git-signers`, which only Flux itself would apply | Apply the Secret by hand before the FluxInstance (below) |
 
 > [!NOTE]
 > A rebuild no longer uses `flux bootstrap`. The deploy key Secret is the
@@ -538,6 +701,7 @@ you like.
 >   --url=ssh://git@github.com/bourbonfgiles/kube_local
 > helm --kube-context k3d-dev install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
 >   --version 0.62.1 -n flux-system
+> kubectl --context k3d-dev apply -f infrastructure/dev-config/flux/git-signers.yaml
 > kubectl --context k3d-dev apply -f infrastructure/dev-config/flux/instance.yaml
 > ```
 
@@ -549,12 +713,15 @@ you like.
    Revert.
 2. Write down how this cluster now comes back after `kube-delete` /
    `kube-create`: no `flux bootstrap`, so what creates the deploy key Secret,
-   the operator and the FluxInstance, in what order? Compare with the
+   `git-signers`, the operator and the FluxInstance, in what order? Compare with the
    **Example only** under Troubleshooting.
 3. Rotate the webhook: delete it in Discord, make a new one, and rerun 5.4's
    first block with the new URL. It overwrites the encrypted file. Push,
    then break something to prove the new one works and the old one doesn't.
-4. Harder: with the Anonymous admin row applied, suspend `podinfo` from the
+4. Commit from a second machine, such as a Mac with its own key. Add its
+   public key to `git-signers` as another `.sshpub` entry, merge that from a
+   PR, then push a signed commit from it and read `SourceVerified`.
+5. Harder: with the Anonymous admin row applied, suspend `podinfo` from the
    UI. Find in `kubectl --context k3d-dev get helmrelease podinfo -n podinfo
    -o yaml` what that did, and why Flux doesn't undo it from Git.
 
@@ -568,6 +735,7 @@ you like.
 | Sync and refresh buttons | Reconcile; behind RBAC (`flux-web-admin`) |
 | Projects and RBAC in `argocd-rbac-cm` | Kubernetes RBAC: the UI acts as the signed-in user, or the anonymous identity |
 | Dex built in for SSO | OIDC to any provider; Dex only if you run it |
+| GnuPG keys and an AppProject's `signatureKeys` | GitRepository `spec.verify`, with PGP or SSH keys in a Secret |
 
 How they differ: the Argo CD UI is also where you create and edit
 applications. The Flux UI only shows and nudges: every change is still a
@@ -580,6 +748,8 @@ commit.
 - The Web UI at `flux.kube.internal` is read-only, behind a
   CiliumNetworkPolicy for the Gateway.
 - A Provider and an Alert post every Flux error to Discord, per namespace.
+- GitRepository `flux-system` fetches only commits signed by GitHub's merge
+  key or yours, listed in Secret `git-signers`.
 - [Lesson 7](07-monitoring.md) adds Prometheus and Grafana.
 
 **Further reading**
@@ -591,3 +761,5 @@ commit.
 - [Web UI config API](https://fluxoperator.dev/docs/web-ui/web-config-api/)
 - [Discord Provider](https://fluxcd.io/flux/components/notification/providers/#discord)
 - [Alert reference](https://fluxcd.io/flux/components/notification/alerts/)
+- [GitRepository commit verification](https://fluxcd.io/flux/components/source/gitrepositories/#verification)
+- [GitHub: commit signature verification](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification)
