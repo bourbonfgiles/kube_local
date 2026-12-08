@@ -40,6 +40,10 @@ spec:
       author:
         name: fluxcdbot
         email: fluxcdbot@users.noreply.github.com
+      signingKey:
+        type: ssh
+        secretRef:
+          name: flux-commit-signing
     push:
       branch: master
   update:

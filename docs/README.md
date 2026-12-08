@@ -46,12 +46,12 @@ come before Flux, by hand. Lesson 2 is Flux itself. Lesson 0 is a reference for 
 | 1 | [Cilium and Gateway API](01-cilium.md) | A Gateway and routes, Hubble flows | Platform |
 | 2 | [Flux](02-flux.md) | This repo syncing the cluster; Cilium and podinfo from Git | 1 |
 | 3 | [ExternalDNS](03-external-dns.md) | Routes get real `*.kube.internal` names | 2 |
-| 4 | [cert-manager](04-cert-manager.md) | HTTPS on the Gateway, trusted by Zen | 3 |
+| 4 | [cert-manager](04-cert-manager.md) | HTTPS on the Gateway from your own CA, limited to `.internal`, trusted by Zen | 3 |
 | 5 | [SOPS](05-sops.md) | Secrets encrypted in Git | 2 |
-| 6 | [Flux Operator](06-flux-operator.md) | Flux run by Flux Operator; the Flux Web UI at `flux.kube.internal`; failures posted to Discord | 2, 3, 4, 5 |
+| 6 | [Flux Operator](06-flux-operator.md) | Flux run by Flux Operator; the Flux Web UI at `flux.kube.internal`; failures posted to Discord; only signed commits synced | 2, 3, 4, 5 |
 | 7 | [Monitoring](07-monitoring.md) | Prometheus, Grafana, Cilium and Hubble metrics | 2 |
 | 8 | [Registry](08-registry.md) | Images mirrored into the local ECR stand-in | 2 |
-| 9 | [Image promotion](09-image-promotion.md) | Flux committing new tags to Git | 8 |
+| 9 | [Image promotion](09-image-promotion.md) | Flux committing new tags to Git, signed with its own key | 6, 8 |
 | 10 | [Flagger](10-flagger.md) | Automated canaries through the Gateway; podinfo retired | 7, 9 |
 | 11 | [OpenTelemetry Demo](11-otel-demo.md) | A 20-service shop with traces and Kafka | 3 |
 | 12 | [Istio ambient](12-istio-ambient.md) (stub) | mTLS and identity between the shop's services; WireGuard for the rest | 1, 7, 10, 11 |

@@ -85,7 +85,7 @@ usually separate clusters reading separate paths or branches, which
 
 ## 3. Prerequisites
 
-![Prerequisites. In the cluster: both image controllers in the FluxInstance (lesson 6); a deploy key with write access, Secret flux-system/flux-system (lesson 2); podinfo 6.7.0 running from the mirror with 6.7.1 mirrored (lesson 8). On your machine: skopeo, flux, kubectl, git, sofka or k9s](images/09-prerequisites.svg)
+![Prerequisites. In the cluster: both image controllers in the FluxInstance (lesson 6); Flux syncing only signed commits, Secret flux-system/git-signers (lesson 6); a deploy key with write access, Secret flux-system/flux-system (lesson 2); podinfo 6.7.0 running from the mirror with 6.7.1 mirrored (lesson 8). On your machine: skopeo, flux, kubectl, git, sofka or k9s](images/09-prerequisites.svg)
 
 From [lesson 2](02-flux.md), [lesson 6](06-flux-operator.md) and
 [lesson 8](08-registry.md); tools from [lesson 0](00-tools.md). Check them:
@@ -128,6 +128,9 @@ because they name the k3d registry and this cluster's branch.
 | HelmRelease | `podinfo` | `apps/base/podinfo/release.yaml` | Gains `spec.values.image.tag`, with the marker |
 | ConfigMap | `podinfo-values-dev` | `apps/dev/podinfo/values.yaml` | Loses `image.tag` |
 | ImageRepository, ImagePolicy, ImageUpdateAutomation | `podinfo` | `apps/dev/podinfo/image.yaml` | New |
+| Secret, encrypted | `podinfo/flux-commit-signing` | `secrets/dev/podinfo-flux-commit-signing.yaml` | New: the key Flux signs its commits with |
+| Secret | `flux-system/git-signers` | `infrastructure/dev-config/flux/git-signers.yaml` | Adds that key's public half |
+| Kustomization | `secrets` | `clusters/dev/secrets.yaml` | Also waits for `apps-base` |
 | Alert | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml` | Adds the three image kinds in `podinfo` |
 
 ### 5.1 Give the HelmRelease the tag
@@ -289,6 +292,10 @@ spec:
       author:
         name: fluxcdbot
         email: fluxcdbot@users.noreply.github.com
+      signingKey:
+        type: ssh
+        secretRef:
+          name: flux-commit-signing
     push:
       branch: master
   update:
@@ -303,10 +310,99 @@ spec:
 | ImageRepository `spec.interval` | How often tags are listed; a new tag waits up to this long |
 | ImagePolicy `spec.policy.semver.range` | Any 6.x release; prereleases are excluded |
 | ImageUpdateAutomation `spec.sourceRef` | Reuses Flux's own GitRepository, and so its deploy key |
+| ImageUpdateAutomation `spec.git.commit.signingKey` | Signs each commit with the SSH key in Secret `flux-commit-signing` (5.4); unsigned, it would stop the sync ([lesson 6](06-flux-operator.md)) |
 | ImageUpdateAutomation `spec.git.push.branch` | `master`: Flux commits straight to the branch it syncs |
 | ImageUpdateAutomation `spec.update.path` | Only files under `./apps` are searched for markers |
 
-### 5.4 Send image failures to Discord
+### 5.4 A key for Flux's commits
+
+**Problem:** since [lesson 6](06-flux-operator.md), GitRepository
+`flux-system` fetches only commits signed by a key in Secret `git-signers`.
+`fluxcdbot`'s commit would be unsigned, and the sync would stop at it.
+
+**Change:** an SSH key for image-automation-controller, made in a folder that
+lives in memory and deleted after. The private half goes straight into an
+encrypted Secret in `podinfo`, beside the ImageUpdateAutomation, which can
+only read Secrets in its own namespace. The public half joins `git-signers`,
+rebuilt with the same command as lesson 6, plus one key:
+
+```bash
+k=$(mktemp -d "$XDG_RUNTIME_DIR/flux-signing.XXXX")
+ssh-keygen -q -t ed25519 -N '' -C fluxcdbot -f "$k/id"
+f=secrets/dev/podinfo-flux-commit-signing.yaml
+kubectl --context k3d-dev -n podinfo create secret generic flux-commit-signing \
+  --from-file=identity="$k/id" --dry-run=client -o yaml \
+  | sops --config .sops.yaml encrypt --filename-override "$f" > "$f"
+kubectl --context k3d-dev -n flux-system create secret generic git-signers \
+  --from-literal=github.asc="$(curl -fsSL https://github.com/web-flow.gpg)" \
+  --from-literal=bourbonfgiles.sshpub="$(cut -d' ' -f1,2 ~/.ssh/id_ed25519.pub)" \
+  --from-literal=fluxcdbot.sshpub="$(cut -d' ' -f1,2 "$k/id.pub")" \
+  --dry-run=client -o yaml > infrastructure/dev-config/flux/git-signers.yaml
+rm -r "$k"
+grep -c '^sops:' "$f"
+```
+
+Expected: `1`. The Secret's key is `identity`, the name
+`spec.git.commit.signingKey` with `type: ssh` reads.
+
+**Problem:** Kustomization `secrets` waits only for `infra-base`, but
+`podinfo`'s namespace comes from `apps-base`. On a new cluster the Secret
+would have nowhere to go, and the whole Kustomization would fail.
+
+**Change:** `secrets` also waits for `apps-base`.
+
+**Replace `clusters/dev/secrets.yaml`**
+
+Before:
+```yaml
+# clusters/dev/secrets.yaml
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: secrets
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infra-base # creates the namespaces
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./secrets/dev
+  prune: true
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+```
+
+After:
+```yaml
+# clusters/dev/secrets.yaml
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: secrets
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infra-base # creates the platform namespaces
+    # ── new ──
+    - name: apps-base # creates the app namespaces
+    # ── end new ──
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./secrets/dev
+  prune: true
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+```
+
+### 5.5 Send image failures to Discord
 
 **Problem:** the Alert's `eventSources` pair kinds with namespaces, so a
 failed scan or a rejected push in `podinfo` would post nothing.
@@ -409,7 +505,7 @@ spec:
 ## 6. Deploy
 
 ```bash
-git add apps/ infrastructure/dev-config/flux/notifications.yaml
+git add apps/ secrets/ clusters/dev/secrets.yaml infrastructure/dev-config/flux/
 git commit -m "Image automation for podinfo"
 git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
@@ -457,6 +553,16 @@ git show --format= HEAD
 Expected: a commit by `fluxcdbot` changing `tag: 6.7.0` to `tag: 6.7.1` in
 `apps/base/podinfo/release.yaml`. A successful push also proves the deploy
 key has write access.
+
+Flux accepted its own commit:
+
+```bash
+kubectl --context k3d-dev -n flux-system get gitrepository flux-system \
+  -o jsonpath='{.status.conditions[?(@.type=="SourceVerified")].message}{"\n"}'
+```
+
+Expected: `verified signature of` that commit, with `fluxcdbot`'s key's
+fingerprint rather than GitHub's.
 
 ### The rollout
 
@@ -511,6 +617,8 @@ End on `">=6.0.0 <7.0.0"`.
 | Changing the tag in a values ConfigMap does nothing | HelmRelease `spec.values` is merged last and wins | Change the ImagePolicy, not the tag |
 | ImageUpdateAutomation not Ready after a scan | The push failed: the deploy key is read-only | Tick **Allow write access** on the deploy key |
 | Your `git push` is rejected | `fluxcdbot` committed to `master` since your last pull | `git pull`, then push |
+| GitRepository `flux-system` not Ready right after a `fluxcdbot` commit, `SourceVerified` `False` | The commit is unsigned (no `signingKey`), or its key isn't in `git-signers` | Both parts of 5.4; then push a signed commit of your own to move HEAD on |
+| ImageUpdateAutomation not Ready: the signing Secret isn't found | Secret `flux-commit-signing` isn't in the automation's namespace | Keep it in `podinfo` |
 | A new tag takes minutes to arrive | The ImageRepository scans on its `interval` | `flux --context k3d-dev reconcile image repository podinfo -n podinfo` |
 | New content deploys with no commit | The local registry has no tag immutability: overwriting a tag changes what it points at | Mirror a new tag instead of overwriting one |
 
@@ -528,7 +636,8 @@ End on `">=6.0.0 <7.0.0"`.
 1. Two environments: namespaces `podinfo-dev` and `podinfo-prod`, each with
    its own HelmRelease, ImagePolicy and ImageUpdateAutomation. `dev` takes
    prereleases (`>=6.0.0-0`); `prod` only stable. Both namespaces get their
-   lines in `notifications.yaml`, as in [5.4](#54-send-image-failures-to-discord).
+   lines in `notifications.yaml`, as in [5.5](#55-send-image-failures-to-discord),
+   and each its own signing Secret, as in [5.4](#54-a-key-for-fluxs-commits).
 2. Promote: mirror `6.8.0-rc.1`. Only `dev` moves. Mirror the same image as
    `6.8.0`; `prod` follows.
 3. Harder: gate `prod` with review. Set its ImageUpdateAutomation's
@@ -542,8 +651,8 @@ End on `">=6.0.0 <7.0.0"`.
   (ImageUpdateAutomation).
 - The tag lives in HelmRelease `spec.values`, on a field with a marker,
   because a ConfigMap's values are one string.
-- Every release and rollback is a commit by `fluxcdbot`; you only mirror tags
-  and change policies.
+- Every release and rollback is a commit by `fluxcdbot`, signed with its own
+  SSH key so the sync accepts it; you only mirror tags and change policies.
 - [Lesson 10](10-flagger.md) turns each of these commits into a canary
   release.
 

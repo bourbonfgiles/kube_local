@@ -860,8 +860,10 @@ podinfo was the example workload for lessons 2 to 10; nothing after this
 needs it. Flagger stays, and so do the app layers, for the next apps.
 
 **Change:** delete podinfo's folders, keep each layer's folder with a
-`.gitkeep` (Git can't hold an empty folder), and take podinfo's lines out of
-the Alert, in one commit.
+`.gitkeep` (Git can't hold an empty folder), take podinfo's lines out of
+the Alert, and remove Flux's commit-signing key
+([lesson 9](09-image-promotion.md), 5.4): its Secret, and its public half
+from `git-signers`. One commit.
 
 **Replace `infrastructure/dev-config/flux/notifications.yaml`**
 
@@ -956,11 +958,18 @@ spec:
     - { kind: HelmRepository, name: "*", namespace: flagger-system }
 ```
 
+`git-signers` is rebuilt with lesson 6's command, without `fluxcdbot`:
+
 ```bash
 git pull
 git rm -r apps/base/podinfo apps/dev/podinfo
+git rm secrets/dev/podinfo-flux-commit-signing.yaml
 touch apps/base/.gitkeep apps/dev/.gitkeep
-git add apps/ infrastructure/dev-config/flux/notifications.yaml
+kubectl --context k3d-dev -n flux-system create secret generic git-signers \
+  --from-literal=github.asc="$(curl -fsSL https://github.com/web-flow.gpg)" \
+  --from-literal=bourbonfgiles.sshpub="$(cut -d' ' -f1,2 ~/.ssh/id_ed25519.pub)" \
+  --dry-run=client -o yaml > infrastructure/dev-config/flux/git-signers.yaml
+git add apps/ infrastructure/dev-config/flux/
 git commit -m "Retire podinfo"
 git push
 flux --context k3d-dev reconcile kustomization flux-system --with-source
@@ -970,7 +979,8 @@ kubectl --context k3d-dev get namespace podinfo
 ```
 
 Expected: `NotFound` once it's done. `prune` deletes everything podinfo had:
-the namespace, the HelmReleases, the image automation and the Canary.
+the namespace, the HelmReleases, the image automation, its signing Secret and
+the Canary.
 
 ## 11. Summary
 
