@@ -55,7 +55,7 @@ access, or for people outside AWS.
 
 ## 3. Prerequisites
 
-![Prerequisites: the hand-made Secrets external-dns/externaldns-tsig (lesson 3) and cert-manager/local-ca (lesson 4), SOPS_AGE_KEY_CMD from dotfiles; sops, age, age-keygen, secret-tool, mkcert, kubectl, flux, git, sofka or k9s](images/05-prerequisites.svg)
+![Prerequisites: the hand-made Secrets external-dns/externaldns-tsig (lesson 3) and cert-manager/local-ca (lesson 4), SOPS_AGE_KEY_CMD from dotfiles; sops, age, age-keygen, secret-tool, openssl, kubectl, flux, git, sofka or k9s](images/05-prerequisites.svg)
 
 This lesson moves the two Secrets from [lesson 3](03-external-dns.md) and [lesson 4](04-cert-manager.md) into Git. `age-keygen` comes with `age`; `secret-tool` is in the image; tools from [lesson 0](00-tools.md). Check them:
 
@@ -114,8 +114,10 @@ the item: `secret-tool search --all service sops-age`, or Key Rack
 > [!NOTE]
 > No backup needed. Your key is what re-keys the files after a rebuild; lose
 > it with the cluster and make two new keys (5.1 and 5.2), then redo 5.4
-> from the sources: BIND has the TSIG key, `mkcert -CAROOT` the CA. In a
-> team, a lost key means asking to be added again.
+> from the sources: BIND has the TSIG key. The CA key exists only in Git,
+> encrypted, so it's lost too: make and trust a new CA
+> ([lesson 4](04-cert-manager.md)). In a team, a lost key means asking to be
+> added again.
 
 ### 5.2 A key for the cluster
 
@@ -206,8 +208,9 @@ The CA:
 
 ```bash
 f=secrets/dev/cert-manager-local-ca.yaml
+d=~/.local/share/kube-local-ca
 kubectl --context k3d-dev -n cert-manager create secret tls local-ca \
-  --cert="$(mkcert -CAROOT)/rootCA.pem" --key="$(mkcert -CAROOT)/rootCA-key.pem" \
+  --cert="$d/ca.pem" --key="$d/ca-key.pem" \
   --dry-run=client -o yaml \
   | sops --config .sops.yaml encrypt --filename-override "$f" > "$f"
 cat "$f"
@@ -215,6 +218,22 @@ cat "$f"
 
 Expected: `data` is ciphertext, `metadata` is readable, and a `sops:` block
 at the end records how to decrypt it.
+
+**Problem:** the CA key is still on disk in plain text, where any process
+running as you can read it.
+
+**Change:** check the encrypted copy decrypts to the same key, then delete
+the plain one. `ca.pem` stays: it's public, and lesson 4's trust steps use
+it.
+
+```bash
+sops decrypt --extract '["data"]["tls.key"]' "$f" | base64 -d | openssl pkey -pubout | sha256sum
+openssl pkey -in "$d/ca-key.pem" -pubout | sha256sum
+rm "$d/ca-key.pem"
+```
+
+Expected: the same hash twice. To sign something by hand later, decrypt it
+the same way.
 
 ### 5.5 The Kustomization that decrypts
 

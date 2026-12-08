@@ -28,3 +28,16 @@ spec:
     path: clusters/dev
     pullSecret: flux-system
     interval: 1m
+  kustomize:
+    patches:
+      # Fetch only commits signed by a key in Secret git-signers
+      - target:
+          kind: GitRepository
+          name: flux-system
+        patch: |
+          - op: add
+            path: /spec/verify
+            value:
+              mode: HEAD
+              secretRef:
+                name: git-signers

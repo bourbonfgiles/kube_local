@@ -39,13 +39,28 @@ creates one per HTTPS listener with a `hostname`.
 ### A private CA
 
 Public CAs won't issue for `.internal`, so this uses a private one. A CA is
-a key pair your machine is told to trust. mkcert creates one on your machine;
+a key pair your machine is told to trust. You make one with `openssl`;
 cert-manager signs every certificate with it. The CA outlives cluster
 rebuilds, so it's trusted once.
 
+A plain CA can sign for any site, your bank's included, and your browser
+would believe it. This one carries a **name constraint**: clients reject
+anything it signs outside `.internal`, a top-level domain reserved for
+private networks. Any local name works (`*.kube.internal`, a NAS at
+`nas.internal`); no public site can.
+
+| Extension | Value | Why |
+| --- | --- | --- |
+| `basicConstraints` | `critical,CA:TRUE,pathlen:0` | A CA, which signs certificates but no further CAs |
+| `keyUsage` | `critical,keyCertSign,cRLSign` | Only for signing certificates |
+| `nameConstraints` | `critical,permitted;DNS:internal` | Only names under `.internal` |
+| `nameConstraints` | `excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:::/::` | No IP addresses: a DNS-only constraint leaves IPs unrestricted |
+
+mkcert, the usual tool for this, can't add name constraints.
+
 > [!WARNING]
-> Whoever holds the CA key can mint a certificate for any site your machine
-> will believe. Never put `rootCA-key.pem` in Git unencrypted.
+> Whoever holds the CA key can mint a certificate for any `.internal` name
+> your machine will believe. Never put `ca-key.pem` in Git unencrypted.
 
 ## 2. On EKS
 
@@ -55,7 +70,7 @@ cert-manager and terminate TLS on the load balancer with ACM.
 
 ## 3. Prerequisites
 
-![Prerequisites: Flux and ExternalDNS with names resolving (lesson 3); mkcert, /usr/bin/trust, openssl, kubectl, helm, flux, curl, jq, Zen, sofka or k9s](images/04-prerequisites.svg)
+![Prerequisites: Flux and ExternalDNS with names resolving (lesson 3); openssl, /usr/bin/trust, kubectl, helm, flux, curl, jq, Zen, sofka or k9s](images/04-prerequisites.svg)
 
 From [lesson 3](03-external-dns.md); tools from [lesson 0](00-tools.md). Check names resolve:
 
@@ -65,16 +80,46 @@ dig +short podinfo.kube.internal
 
 Expected: `10.89.0.200`.
 
+### Make the CA, once
+
+The CA lives in `~/.local/share/kube-local-ca`, outside the repo, readable
+only by you. Ten years, a P-256 key, and the extensions from the table
+above:
+
+```bash
+d=~/.local/share/kube-local-ca
+mkdir -p -m 700 "$d"
+openssl req -x509 -new -noenc -newkey ec -pkeyopt ec_paramgen_curve:P-256 \
+  -keyout "$d/ca-key.pem" -out "$d/ca.pem" -days 3650 -subj "/CN=kube_local CA" \
+  -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign" \
+  -addext "nameConstraints=critical,permitted;DNS:internal,excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:::/::"
+openssl x509 -in "$d/ca.pem" -noout -ext nameConstraints
+```
+
+**Example only: expected output**
+```text
+X509v3 Name Constraints: critical
+    Permitted:
+      DNS:internal
+    Excluded:
+      IP:0.0.0.0/0.0.0.0
+      IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0
+```
+
+[Lesson 5](05-sops.md) encrypts the key into Git and deletes this copy.
+
 ### Trust the CA, once per machine
 
 ![Three trust stores each need the CA: the system store at /etc/pki/ca-trust (step 1), Homebrew's bundle (step 2) and Zen's profile (steps 3 to 5)](images/04-trust-stores.svg)
 
-1. Install the CA into the system store. It asks for sudo, writes the CA
-   into `/etc/pki/ca-trust/source/anchors/` and runs `update-ca-trust`. It
-   warns that Firefox can't be configured; Zen is step 4.
+1. Add the CA to the system store: copy it into the anchors folder, then
+   `update-ca-trust` regenerates the bundles every tool reads. Both need
+   sudo:
    ```bash
-   mkcert -install
-   /usr/bin/trust list | grep -i -A2 mkcert
+   sudo cp ~/.local/share/kube-local-ca/ca.pem /etc/pki/ca-trust/source/anchors/kube-local-ca.pem
+   sudo update-ca-trust
+   /usr/bin/trust list | grep -A2 'kube_local CA'
    ```
 2. Brew's bundle copies the system store only when it's installed, so
    rebuild it:
@@ -83,7 +128,7 @@ Expected: `10.89.0.200`.
    ```
 3. Zen is a Flatpak that can only see `~/Downloads`:
    ```bash
-   cp "$(mkcert -CAROOT)/rootCA.pem" ~/Downloads/kube-local-ca.pem
+   cp ~/.local/share/kube-local-ca/ca.pem ~/Downloads/kube-local-ca.pem
    ```
 4. In Zen: `about:preferences#privacy` > Certificates > View Certificates >
    Authorities > Import. Tick "Trust this CA to identify websites". Do each
@@ -222,12 +267,12 @@ kubectl --context k3d-dev get helmreleases -n cert-manager -w
 **Problem:** the CA key can't go in Git in plain text until
 [lesson 5](05-sops.md) encrypts it.
 
-**Change:** a TLS Secret from mkcert's CA, by hand, in the namespace Git
-just made.
+**Change:** a TLS Secret from the CA, by hand, in the namespace Git just
+made.
 
 ```bash
 kubectl --context k3d-dev -n cert-manager create secret tls local-ca \
-  --cert="$(mkcert -CAROOT)/rootCA.pem" --key="$(mkcert -CAROOT)/rootCA-key.pem"
+  --cert=$HOME/.local/share/kube-local-ca/ca.pem --key=$HOME/.local/share/kube-local-ca/ca-key.pem
 ```
 
 ### 5.3 A layer for objects that need a chart's CRDs
@@ -541,6 +586,8 @@ Expected: Certificate `wildcard-tls` goes `READY True` once
 kubectl --context k3d-dev get clusterissuers
 curl -s https://podinfo.kube.internal/ | jq .message
 curl -sI http://podinfo.kube.internal/ | head -3
+kubectl --context k3d-dev -n gateway get secret wildcard-tls -o jsonpath='{.data.tls\.crt}' \
+  | base64 -d | openssl x509 -noout -issuer
 ```
 
 Expected:
@@ -548,6 +595,7 @@ Expected:
 - ClusterIssuer `local-ca` `READY True`.
 - `"k3d"` over HTTPS, with no certificate error.
 - `301` with `location: https://podinfo.kube.internal/`.
+- `issuer=CN=kube_local CA`.
 
 Then open <https://podinfo.kube.internal/> in Zen: a padlock.
 
@@ -595,6 +643,7 @@ Each row is one commit, then its revert. Try any you like.
 | `issuerRef.name: nope` | kustomize-controller applies it and reports Ready; cert-manager waits, and `describe certificate test` says the issuer isn't found. The Kustomization's Ready says nothing about the Certificate's. |
 | `duration: 1h`, `renewBefore: 59m` | A new CertificateRequest every minute or so. |
 | `kubectl --context k3d-dev -n default delete secret test-tls`, no commit | cert-manager issues it again: it owns the Secret, Flux doesn't. |
+| `dnsNames: [test.example.com]` | cert-manager signs it anyway: the constraint binds clients, not the signer. `openssl verify -CAfile ~/.local/share/kube-local-ca/ca.pem` on `tls.crt` says `permitted subtree violation`. |
 
 Remove it:
 
@@ -614,7 +663,8 @@ behind, so that one is deleted by hand.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Brew's `curl` fails with "unable to get local issuer certificate"; `/usr/bin/curl` works | Brew's CA bundle predates `mkcert -install` | `brew postinstall ca-certificates` |
+| Brew's `curl` fails with "unable to get local issuer certificate"; `/usr/bin/curl` works | Brew's CA bundle predates the CA in the system store | `brew postinstall ca-certificates` |
+| `curl`: "permitted subtree violation" or "excluded subtree violation"; Zen: `SEC_ERROR_CERT_NOT_IN_NAME_SPACE` | The name isn't under `.internal`, or it's an IP: the CA's name constraint | Use a `.internal` name |
 | Zen: "Hmm. We're having trouble finding that site", while `curl` works | DNS over HTTPS sends `kube.internal` to a public resolver | Add `kube.internal` under DNS over HTTPS > Manage Exceptions |
 | Zen: "Unable to connect", while `curl` works | A VPN or proxy extension | Add `kube.internal` to its bypass / split-tunnelling list |
 | No Certificate for the Gateway, and no error | The listener has no `hostname`, or `enableGatewayAPI` is missing from cert-manager's config | Check both |
@@ -633,7 +683,8 @@ behind, so that one is deleted by hand.
 
 - The Gateway's annotation and `https` listener make cert-manager issue
   `wildcard-tls`, signed by ClusterIssuer `local-ca`.
-- The CA is mkcert's, trusted once per machine in three stores.
+- The CA is your own, made with `openssl` and limited to `.internal`,
+  trusted once per machine in three stores.
 - `infra-dev-config` holds objects whose CRDs come from a chart.
 - Every app HTTPRoute pins `sectionName: https`; plain HTTP redirects.
 - [Lesson 5](05-sops.md) moves the two hand-made Secrets into Git,
@@ -643,5 +694,6 @@ behind, so that one is deleted by hand.
 
 - [cert-manager Gateway API support](https://cert-manager.io/docs/usage/gateway/)
 - [cert-manager CA issuer](https://cert-manager.io/docs/configuration/ca/)
-- [mkcert](https://github.com/FiloSottile/mkcert)
+- [OpenSSL's name constraints syntax](https://docs.openssl.org/master/man5/x509v3_config/#name-constraints)
+- [RFC 5280: how clients apply name constraints](https://datatracker.ietf.org/doc/html/rfc5280#section-4.2.1.10)
 - [Fedora shared system certificates](https://docs.fedoraproject.org/en-US/quick-docs/using-shared-system-certificates/)

@@ -22,7 +22,7 @@ GitOps, with a written lesson for every product on it.
 | Ingress | Gateway API on Cilium | Gateway API on the Load Balancer Controller, or Cilium | 1 |
 | GitOps | Flux, run by Flux Operator | Flux, or Argo CD managed by EKS Capabilities | 2, 6 |
 | DNS | BIND, RFC2136 with a TSIG key | Route53, with an IAM role | 3 |
-| Certificates | cert-manager with a private mkcert CA | ACM on the load balancer, or cert-manager with Let's Encrypt or AWS Private CA | 4 |
+| Certificates | cert-manager with a private CA limited to `.internal` | ACM on the load balancer, or cert-manager with Let's Encrypt or AWS Private CA | 4 |
 | Secrets | SOPS with age | SOPS with KMS, or External Secrets with Secrets Manager | 5 |
 | Metrics | Prometheus and Grafana | The same, or Amazon Managed Prometheus and Grafana | 7 |
 | Registry | k3d's registry | ECR, with pull-through cache | 8 |
