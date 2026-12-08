@@ -15,14 +15,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # No version: the latest flux CLI
       - uses: fluxcd/flux2/action@23dcfe98fe672acdf44ecd9c60cbac41b57f5de8 # v2.10.1
-        with:
-          version: 2.10.1
+      # The latest release, checked against its published CHECKSUMS
       - name: Install kubeconform
-        env:
-          VERSION: v0.8.0
         run: |
-          base="https://github.com/yannh/kubeconform/releases/download/${VERSION}"
+          url=$(curl -fsSLo /dev/null -w '%{url_effective}' https://github.com/yannh/kubeconform/releases/latest)
+          base="https://github.com/yannh/kubeconform/releases/download/${url##*/}"
           cd "$RUNNER_TEMP"
           curl -fsSLO "${base}/kubeconform-linux-amd64.tar.gz"
           curl -fsSL "${base}/CHECKSUMS" | grep ' kubeconform-linux-amd64.tar.gz$' | sha256sum -c -
