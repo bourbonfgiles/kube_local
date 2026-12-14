@@ -9,6 +9,6 @@ metadata:
 data:
   values.yaml: |
     ui:
-      message: k3d
+      message: release one
     image:
       repository: k3d-registry.localhost:5000/podinfo
