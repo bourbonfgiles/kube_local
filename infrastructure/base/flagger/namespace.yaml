@@ -1,0 +1,5 @@
+# infrastructure/base/flagger/namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: flagger-system

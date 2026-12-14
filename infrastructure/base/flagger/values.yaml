@@ -1,0 +1,14 @@
+# infrastructure/base/flagger/values.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flagger-values-base
+  namespace: flagger-system
+  labels:
+    reconcile.fluxcd.io/watch: Enabled
+data:
+  values.yaml: |
+    meshProvider: gatewayapi:v1
+    prometheus:
+      install: false
+    metricsServer: http://kube-prometheus-stack-prometheus.monitoring:9090
