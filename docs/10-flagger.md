@@ -576,8 +576,20 @@ messages until it promotes. Watch the weights with
 
 ### 7.2 A faulty release, with nothing watching
 
-**Change:** a new message, and podinfo's `faults.error`, which makes it
-return errors.
+**Change:** a new message, and `faults.error: true` in the podinfo chart's
+values, which makes podinfo answer about a third of requests with an error.
+
+> [!NOTE]
+> `faults` is a podinfo feature, not Flagger's or Kubernetes'. podinfo is
+> a demo app with fault injection built in: the chart turns `faults.error`
+> into podinfo's own `--random-error` flag. Your own apps have nothing like
+> it: their faulty release is simply a bad build. Flagger never sees the
+> flag, only the errors it causes.
+
+| Field | Why |
+|---|---|
+| `ui.message` | A visible change, so the loop shows which release answered |
+| `faults.error` | podinfo chart value; adds `--random-error=true` to podinfo's container args: about 1 in 3 responses become errors |
 
 **Replace `apps/dev/podinfo/values.yaml`**
 
@@ -614,7 +626,7 @@ data:
     ui:
       # ── new ──
       message: release two
-    faults:
+    faults: # podinfo's built-in fault injection, not a Flagger setting
       error: true
     # ── end new ──
     image:
@@ -760,7 +772,8 @@ flux --context k3d-dev reconcile kustomization apps-base --with-source
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 ```
 
-**Change:** the same faulty release as 7.2.
+**Change:** the same faulty release as 7.2: podinfo's built-in
+`faults.error`.
 
 **Replace `apps/dev/podinfo/values.yaml`**
 
@@ -797,7 +810,7 @@ data:
     ui:
       # ── new ──
       message: release two
-    faults:
+    faults: # podinfo's built-in fault injection, not a Flagger setting
       error: true
     # ── end new ──
     image:
