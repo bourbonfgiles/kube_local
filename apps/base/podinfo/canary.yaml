@@ -21,6 +21,13 @@ spec:
     threshold: 3
     stepWeight: 10
     maxWeight: 50
+    metrics:
+      - name: error-rate
+        templateRef:
+          name: error-rate
+        thresholdRange:
+          max: 1
+        interval: 1m
     webhooks:
       - name: load
         url: http://loadtester.podinfo/
