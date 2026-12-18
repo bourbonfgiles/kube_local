@@ -40,8 +40,19 @@ Deployment, and from then on Flagger owns how changes to it reach traffic:
 | `Canary` | Which Deployment, which Gateway and hostname, and the analysis: interval, steps, threshold, webhooks, metrics |
 | `MetricTemplate` | A Prometheus query returning one number, such as the canary's error rate |
 
-The **loadtester** is a small service from the same chart repository that
-runs `hey` when a webhook calls it, so there's traffic to measure.
+Flagger's Helm repository, `https://flagger.app`, publishes more than the
+controller. One HelmRepository serves both charts this lesson installs:
+
+| Chart | Installs | Here |
+| --- | --- | --- |
+| `flagger` | The controller, in `flagger-system` | Yes |
+| `loadtester` | The **loadtester**: Flagger's own image (`ghcr.io/fluxcd/flagger-loadtester`), running `hey` or `ghz` when a webhook calls it, so there's traffic to measure | Yes, in `podinfo` |
+| `grafana` | A Grafana with Flagger dashboards | No: lesson 7's Grafana |
+| `podinfo` | The demo app | No: lesson 2's OCIRepository, upstream's own chart |
+
+The loadtester is not a separate project: it is built and released from
+Flagger's own repository, with its own version (`0.39.0` next to Flagger's
+`1.45.0`), so it gets its own pin in 5.2.
 
 ## 2. On EKS
 
@@ -67,7 +78,8 @@ Expected: the monitoring HelmReleases Ready, and the image objects Ready on `6.7
 > Read this, don't run it. Below, every release is a Git commit and Flagger
 > does the rolling out.
 
-By hand, Flagger and its loadtester are two `helm` commands, and a release is
+By hand, Flagger and its loadtester are two `helm` commands against the same
+repository (`--repo https://flagger.app`), and a release is
 a `helm upgrade` you watch yourself:
 
 **Example only: don't run it**
@@ -291,8 +303,12 @@ kubectl --context k3d-dev get helmreleases -n flagger-system -w
 
 ### 5.2 The loadtester
 
-**Change:** a HelmRelease in `podinfo`. Its `sourceRef` names the
-HelmRepository in Flagger's namespace.
+**Problem:** the analysis needs traffic to measure, and the canary gets
+none until weight shifts to it.
+
+**Change:** a HelmRelease in `podinfo` for the `loadtester` chart. It needs
+no HelmRepository of its own: `sourceRef` names 5.1's `flagger` one in
+`flagger-system`, which serves this chart too.
 
 **Write `apps/base/podinfo/loadtester.yaml`**
 ```yaml
