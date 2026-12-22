@@ -466,6 +466,29 @@ checklist('16-prerequisites', 'In the cluster', [
     ('The OpenTelemetry Demo', 'Something worth breaking', 'Lesson 11'),
 ], YOURS, ['kubectl', 'helm', 'flux', 'git', TUI])
 
+# 17. Admission
+flow('17-admission', 'A write through admission', [
+    ('1. kubectl or a controller', 'create, update or delete', 'Authenticated and authorised first', C),
+    ('2. Mutating admission', 'built-in plugins, MutatingAdmissionPolicy, webhooks', 'Change the object: defaults, injected fields', C),
+    ('3. Schema validation', 'OpenAPI and CRD schemas', 'Is the changed object valid for its kind', C),
+    ('4. Validating admission', 'PodSecurity, ValidatingAdmissionPolicy, webhooks', 'Accept or reject, never change', C),
+    ('5. Stored in etcd', 'then controllers see it', 'Only now does anything act on it', D),
+])
+grid('17-failure-policy', 'What happens to the request', ['admitted', 'unchecked', 'rejected'], [
+    ('Fail, webhook up', 'cert-manager answers and checks it', 'admitted'),
+    ('Fail, webhook down', 'cert-manager with no pods', 'rejected'),
+    ('Ignore, webhook down', 'KEDA, the Prometheus Operator', 'unchecked'),
+    ('Policy broken, Fail', 'The seccomp policy, misspelt', 'rejected'),
+    ('Policy broken, Ignore', 'Admitted without the mutation', 'unchecked'),
+])
+checklist('17-prerequisites', 'In the cluster', [
+    ('Kubernetes 1.36', 'Serves MutatingAdmissionPolicy at admissionregistration.k8s.io/v1', 'k3s'),
+    ('cert-manager', 'Its webhook is the one this lesson hardens', 'Lesson 4'),
+    ('Prometheus', 'Scrapes the API server\'s admission metrics', 'Lesson 7'),
+    ('The OpenTelemetry Demo', 'Namespace otel-demo opts in to the seccomp default', 'Lesson 11'),
+    ('KEDA and Chaos Mesh', 'Their webhooks are in the inventory', 'Lessons 13, 16'),
+], YOURS, ['kubectl', 'helm', 'flux', 'git', 'curl', 'jq', TUI])
+
 # Root README
 flow('readme-gitops', 'This repo, run by Flux', [
     ('Git', 'kube_local master', 'Every change is a commit', C),

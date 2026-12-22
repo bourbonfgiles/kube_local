@@ -753,7 +753,8 @@ schedule, and nothing else.
 - One `postBuild.substitute` value on Kustomization `chaos` pauses or runs
   every Schedule through its annotation.
 - Never apply `chaos/` by hand: unsubstituted, the switch is on.
-- This is the last lesson; [the lesson index](README.md) lists them all.
+- [Lesson 17](17-admission.md) looks at what every write passes through
+  before it's stored: admission.
 
 **Further reading**
 
