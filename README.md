@@ -6,7 +6,7 @@ GitOps, with a written lesson for every product on it.
 
 | | |
 | --- | --- |
-| [Lessons](docs/README.md) | 15 written, a mesh stub, 4 planned: Cilium, Flux, ExternalDNS, cert-manager, SOPS, Flux Operator, monitoring, registry, image promotion, Flagger, OpenTelemetry, Istio ambient, KEDA, Karpenter, BPF profiling, Chaos Mesh |
+| [Lessons](docs/README.md) | 16 written, a mesh stub, 4 planned: Cilium, Flux, ExternalDNS, cert-manager, SOPS, Flux Operator, monitoring, registry, image promotion, Flagger, OpenTelemetry, Istio ambient, KEDA, Karpenter, BPF profiling, Chaos Mesh, admission |
 | [Decisions](docs/adr/README.md) | What was picked, what it costs, what changes on EKS |
 | [CI](.github/workflows/validate.yaml) | Every Flux layer built offline and validated against Kubernetes and CRD schemas |
 
@@ -28,9 +28,10 @@ GitOps, with a written lesson for every product on it.
 | Registry | k3d's registry | ECR, with pull-through cache | 8 |
 | Mesh | Istio ambient (planned) | The same | 12 |
 | Node autoscaling | Karpenter on KWOK nodes | Karpenter on EC2 | 14 |
-| Workload IAM | IRSA against a real AWS account (planned) | Pod Identity, or IRSA | 18 |
-| Deprecated APIs | An alert on the API server's metric (planned) | Cluster insights | 19 |
-| Self-service | kro (planned) | kro through EKS Capabilities | 20 |
+| Admission | `MutatingAdmissionPolicy`; webhooks reached over the pod network | The same; webhooks need a path from the control plane, or `hostNetwork` with an overlay CNI | 17 |
+| Workload IAM | IRSA against a real AWS account (planned) | Pod Identity, or IRSA | 19 |
+| Deprecated APIs | An alert on the API server's metric (planned) | Cluster insights | 20 |
+| Self-service | kro (planned) | kro through EKS Capabilities | 21 |
 
 ## The platform layer
 
@@ -203,7 +204,7 @@ recover, `kube-delete` and `kube-create`.
 ## Not emulated
 
 - Pod Identity: its agent calls an API only EKS clusters have. IRSA can be
-  done against a real AWS account (lesson 18, planned).
+  done against a real AWS account (lesson 19, planned).
 - Route53: BIND over RFC2136. LocalStack's Route53 DNS needs a paid plan.
 - EBS: `local-path` only.
 - NLB/ALB: L2 announcements.

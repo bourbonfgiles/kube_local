@@ -1,6 +1,6 @@
 # Learning path
 
-Sixteen lessons on top of the platform, after a short one on the tools, and
+Seventeen lessons on top of the platform, after a short one on the tools, and
 four more planned. Each one installs an upstream product through Flux, and
 every change after that is a commit. The `helm` / `kubectl apply` equivalent
 is shown once, for comparison, never run. You write manifests and values,
@@ -59,6 +59,7 @@ come before Flux, by hand. Lesson 2 is Flux itself. Lesson 0 is a reference for 
 | 14 | [Karpenter](14-karpenter.md) | Karpenter provisioning simulated nodes | 2, 8 |
 | 15 | [Minecraft](15-minecraft.md) | A Java server you can join and profile with BPF | 2 |
 | 16 | [Chaos Mesh](16-chaos.md) | Chaos experiments behind one on/off flag in Git | 11 |
+| 17 | [Admission](17-admission.md) | A seccomp default from a `MutatingAdmissionPolicy`; cert-manager's webhook highly available; alerts on every webhook and policy | 4, 7, 11 |
 
 ## Where commands run
 
@@ -185,14 +186,14 @@ The `flux` CLI covers the rest: `flux diff`, `flux events`.
 
 ## Planned lessons
 
-In order, after 16. Each still needs writing in the usual layout.
+In order, after 17. Each still needs writing in the usual layout.
 
 | # | Lesson | You end up with | Uses |
 | --- | --- | --- | --- |
-| 17 | Policy and supply chain | Pod Security Admission labels on every namespace; Kyverno or the built-in `ValidatingAdmissionPolicy`, audit then enforce; mirrored images signed with cosign and refused unsigned | 5, 8, 9 |
-| 18 | IRSA against a real AWS account | An AWS account (root MFA, no root keys, IAM Identity Center, `aws sso login`, a budget alarm); the cluster's service account issuer published to S3 as an IAM OIDC provider; pods assuming roles with `AssumeRoleWithWebIdentity`; what Pod Identity changes on EKS. A k3s argument change, so `kube-delete` / `kube-create` | 2, 5 |
-| 19 | Upgrade drill | An alert on `apiserver_requested_deprecated_apis`, the signal EKS cluster insights reads; PDBs and topology spread across the zone labels; drains that respect them; a k3s minor bump, then a Cilium minor, restored from Git | 7, 14 |
-| 20 | Platform with kro | A `ResourceGraphDefinition` that onboards a team: namespace, quota, `LimitRange`, RBAC, a Flux tenant `Kustomization`, mesh enrolment and policy by default. EKS Capabilities runs kro managed | 12, 17 |
+| 18 | Policy and supply chain | Pod Security Admission labels on every namespace; Kyverno or the built-in `ValidatingAdmissionPolicy`, audit then enforce; mirrored images signed with cosign and refused unsigned | 5, 8, 9, 17 |
+| 19 | IRSA against a real AWS account | An AWS account (root MFA, no root keys, IAM Identity Center, `aws sso login`, a budget alarm); the cluster's service account issuer published to S3 as an IAM OIDC provider; pods assuming roles with `AssumeRoleWithWebIdentity`; what Pod Identity changes on EKS. A k3s argument change, so `kube-delete` / `kube-create` | 2, 5 |
+| 20 | Upgrade drill | An alert on `apiserver_requested_deprecated_apis`, the signal EKS cluster insights reads; PDBs and topology spread across the zone labels; drains that respect them; a k3s minor bump, then a Cilium minor, restored from Git | 7, 14, 17 |
+| 21 | Platform with kro | A `ResourceGraphDefinition` that onboards a team: namespace, quota, `LimitRange`, RBAC, a Flux tenant `Kustomization`, mesh enrolment and policy by default. EKS Capabilities runs kro managed | 12, 18 |
 
 ## More lessons
 
