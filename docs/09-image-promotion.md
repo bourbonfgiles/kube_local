@@ -23,8 +23,8 @@ every rollback is a commit you can read in `git log`.
 
 ### The controllers
 
-Two Flux controllers, installed by lesson 2's `--components-extra`, do steps
-2 to 4. The rest are the controllers from [lesson 2](02-flux.md).
+Two Flux controllers, installed by refresher 2's `--components-extra`, do steps
+2 to 4. The rest are the controllers from [refresher 2](02-flux.md).
 
 | Controller | Kind | Does |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ tag can live:
 
 - **Today:** in ConfigMap `podinfo-values-dev`, inside `data.values.yaml`.
   That key is one string, so a marker in it is text, never rewritten.
-- **After this lesson:** in HelmRelease `spec.values`, where `image.tag` is
+- **After this refresher:** in HelmRelease `spec.values`, where `image.tag` is
   a field of its own. The ConfigMap keeps the image repository.
 
 helm-controller merges the values in order, and the last one wins:
@@ -85,10 +85,10 @@ usually separate clusters reading separate paths or branches, which
 
 ## 3. Prerequisites
 
-![Prerequisites. In the cluster: both image controllers in the FluxInstance (lesson 6); Flux syncing only signed commits, Secret flux-system/git-signers (lesson 6); a deploy key with write access, Secret flux-system/flux-system (lesson 2); podinfo 6.7.0 running from the mirror with 6.7.1 mirrored (lesson 8). On your machine: skopeo, flux, kubectl, git, sofka or k9s](images/09-prerequisites.svg)
+![Prerequisites. In the cluster: both image controllers in the FluxInstance (refresher 6); Flux syncing only signed commits, Secret flux-system/git-signers (refresher 6); a deploy key with write access, Secret flux-system/flux-system (refresher 2); podinfo 6.7.0 running from the mirror with 6.7.1 mirrored (refresher 8). On your machine: skopeo, flux, kubectl, git, sofka or k9s](images/09-prerequisites.svg)
 
-From [lesson 2](02-flux.md), [lesson 6](06-flux-operator.md) and
-[lesson 8](08-registry.md); tools from [lesson 0](00-tools.md). Check them:
+From [refresher 2](02-flux.md), [refresher 6](06-flux-operator.md) and
+[refresher 8](08-registry.md); tools from [refresher 0](00-tools.md). Check them:
 
 ```bash
 kubectl --context k3d-dev get deploy -n flux-system image-reflector-controller image-automation-controller
@@ -310,13 +310,13 @@ spec:
 | ImageRepository `spec.interval` | How often tags are listed; a new tag waits up to this long |
 | ImagePolicy `spec.policy.semver.range` | Any 6.x release; prereleases are excluded |
 | ImageUpdateAutomation `spec.sourceRef` | Reuses Flux's own GitRepository, and so its deploy key |
-| ImageUpdateAutomation `spec.git.commit.signingKey` | Signs each commit with the SSH key in Secret `flux-commit-signing` (5.4); unsigned, it would stop the sync ([lesson 6](06-flux-operator.md)) |
+| ImageUpdateAutomation `spec.git.commit.signingKey` | Signs each commit with the SSH key in Secret `flux-commit-signing` (5.4); unsigned, it would stop the sync ([refresher 6](06-flux-operator.md)) |
 | ImageUpdateAutomation `spec.git.push.branch` | `master`: Flux commits straight to the branch it syncs |
 | ImageUpdateAutomation `spec.update.path` | Only files under `./apps` are searched for markers |
 
 ### 5.4 A key for Flux's commits
 
-**Problem:** since [lesson 6](06-flux-operator.md), GitRepository
+**Problem:** since [refresher 6](06-flux-operator.md), GitRepository
 `flux-system` fetches only commits signed by a key in Secret `git-signers`.
 `fluxcdbot`'s commit would be unsigned, and the sync would stop at it.
 
@@ -324,7 +324,7 @@ spec:
 lives in memory and deleted after. The private half goes straight into an
 encrypted Secret in `podinfo`, beside the ImageUpdateAutomation, which can
 only read Secrets in its own namespace. The public half joins `git-signers`,
-rebuilt with the same command as lesson 6, plus one key:
+rebuilt with the same command as refresher 6, plus one key:
 
 ```bash
 k=$(mktemp -d "$XDG_RUNTIME_DIR/flux-signing.XXXX")
@@ -578,7 +578,7 @@ registry is `ghcr.io`.
 
 sofka / k9s: `:imagerepositories podinfo`, `d` for the tags;
 `:imagepolicies podinfo` for the pick. Scan now: sofka `t`; k9s `Shift-r`
-(dotfiles plugin). sofka extra ([lesson 0](00-tools.md)): `:rollout-history`
+(dotfiles plugin). sofka extra ([refresher 0](00-tools.md)): `:rollout-history`
 on the Deployment has one revision per Flux commit.
 
 ## 8. Experiment
@@ -653,7 +653,7 @@ End on `">=6.0.0 <7.0.0"`.
   because a ConfigMap's values are one string.
 - Every release and rollback is a commit by `fluxcdbot`, signed with its own
   SSH key so the sync accepts it; you only mirror tags and change policies.
-- [Lesson 10](10-flagger.md) turns each of these commits into a canary
+- [Refresher 10](10-flagger.md) turns each of these commits into a canary
   release.
 
 **Further reading**

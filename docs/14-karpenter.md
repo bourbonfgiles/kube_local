@@ -38,7 +38,7 @@ KWOK provider uses it in place of EC2, with a catalogue of made-up instance
 types.
 
 > [!IMPORTANT]
-> This is the one lesson without a published chart or image. There's no
+> This is the one refresher without a published chart or image. There's no
 > released KWOK build of Karpenter: you build its image from source with
 > `ko`, push it to the local registry, and helm-controller installs the
 > chart from Karpenter's Git repository.
@@ -51,9 +51,9 @@ learnt here carry over unchanged.
 
 ## 3. Prerequisites
 
-![Prerequisites: Flux and Kustomization infra-dev-config (lesson 4), the local registry (lesson 8); git, go, ko, kwok, make, skopeo, jq, kubectl, helm, flux, sofka or k9s](images/14-prerequisites.svg)
+![Prerequisites: Flux and Kustomization infra-dev-config (refresher 4), the local registry (refresher 8); git, go, ko, kwok, make, skopeo, jq, kubectl, helm, flux, sofka or k9s](images/14-prerequisites.svg)
 
-From [lesson 4](04-cert-manager.md) and [lesson 8](08-registry.md); tools from [lesson 0](00-tools.md). Check them:
+From [refresher 4](04-cert-manager.md) and [refresher 8](08-registry.md); tools from [refresher 0](00-tools.md). Check them:
 
 ```bash
 kubectl --context k3d-dev get kustomization infra-dev-config -n flux-system
@@ -266,7 +266,7 @@ spec:
 ### 5.5 A node class and a pool
 
 **Change:** a KWOKNodeClass and a NodePool. The NodePool needs Karpenter's
-CRDs, so it goes in Kustomization `infra-dev-config` ([lesson
+CRDs, so it goes in Kustomization `infra-dev-config` ([refresher
 4](04-cert-manager.md)).
 
 ```bash
@@ -516,7 +516,7 @@ replicas in `apps/dev/inflate/inflate.yaml`. Try any you like.
 | `disruption.budgets: [{nodes: "1"}]`; 20 → 2 | Consolidation removes one node at a time |
 
 > [!TIP]
-> A sofka extra ([lesson 0](00-tools.md)): `X` on a node checks Ready,
+> A sofka extra ([refresher 0](00-tools.md)): `X` on a node checks Ready,
 > cordon, taints and pod capacity. On a fake node it shows the `kwok` taint,
 > and during consolidation, the cordon Karpenter put on before draining it.
 
@@ -582,7 +582,7 @@ sofka / k9s: `ctrl-z` on `:pods default`, `d` on a pod or node;
   is the provider's part.
 - KWOK fakes the nodes; the image is built with `ko` and the chart comes
   from a GitRepository.
-- [Lesson 15](15-minecraft.md) runs a stateful game server.
+- [Refresher 15](15-minecraft.md) runs a stateful game server.
 
 **Further reading**
 

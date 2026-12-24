@@ -15,7 +15,7 @@ Hubble.
 **Twenty services, every request traced: microservices you can see.**
 
 **Why:** a realistic microservices estate with telemetry everywhere, to
-deploy and take apart. Lessons 13 and 16 scale and break it.
+deploy and take apart. Refreshers 13 and 16 scale and break it.
 
 ![The shop by layer: edge (Gateway web, frontend-proxy), UIs, about 20 services, Kafka with accounting and fraud-detection, and telemetry (collector, Jaeger, Prometheus, Grafana, OpenSearch)](images/11-otel-demo.svg)
 
@@ -43,9 +43,9 @@ Prometheus.
 
 ## 3. Prerequisites
 
-![Prerequisites: Flux, the HTTPS Gateway and ExternalDNS (lessons 2 to 4), about 6 GB of free memory; kubectl, helm, flux, hubble, curl, openssl, sofka or k9s](images/11-prerequisites.svg)
+![Prerequisites: Flux, the HTTPS Gateway and ExternalDNS (refreshers 2 to 4), about 6 GB of free memory; kubectl, helm, flux, hubble, curl, openssl, sofka or k9s](images/11-prerequisites.svg)
 
-From [lesson 2](02-flux.md) to [lesson 4](04-cert-manager.md); tools from [lesson 0](00-tools.md). Check the memory:
+From [refresher 2](02-flux.md) to [refresher 4](04-cert-manager.md); tools from [refresher 0](00-tools.md). Check the memory:
 
 ```bash
 kubectl --context k3d-dev top nodes
@@ -363,7 +363,7 @@ Kept from here on; exercise 4 builds on it.
 **Change:** a second HTTPRoute in the same file, to Service `jaeger` on port
 `16686`. It serves under `/jaeger/ui` because the chart sets that base path
 for the proxy. It's pinned to the `http` listener on purpose: the wildcard
-certificate covers one level, not `*.otel.kube.internal` ([lesson
+certificate covers one level, not `*.otel.kube.internal` ([refresher
 4](04-cert-manager.md)), so on `https` Zen would reject it.
 
 **Replace `apps/base/otel-demo/route.yaml`**
@@ -446,22 +446,22 @@ path stays `/jaeger/ui` unless changed in values.
 | Grafana or Jaeger break on their own hostname | They expect to be served under the proxy's paths | Root-URL settings in the values |
 | Pods `Pending` | Memory: OpenSearch and Kafka are the heavy ones. `kubectl top nodes` is usage, but the scheduler places pods by requests | `kubectl --context k3d-dev get events -n otel-demo --field-selector reason=FailedScheduling`; sofka's `:nodes` has `%CPU/R` and `%MEM/R`, the share of each node already requested |
 | Zen rejects `https://jaeger.otel.kube.internal` with `SSL_ERROR_BAD_CERT_DOMAIN` | `*.kube.internal` covers one label | Exercise 4 |
-| Kafka consumers lag | The load generator is busy | Expected; [lesson 13](13-keda.md) scales on it |
+| Kafka consumers lag | The load generator is busy | Expected; [refresher 13](13-keda.md) scales on it |
 
 ## 10. Exercises
 
 1. Take one page load and explain every service it touched, from the trace
    and from Hubble.
-2. Turn on `kafkaQueueProblems` and find the lag in Grafana. Lesson 13
+2. Turn on `kafkaQueueProblems` and find the lag in Grafana. Refresher 13
    builds on this.
 3. Turn off the bundled Prometheus and Grafana in base values and point the
-   collector at lesson 7's.
+   collector at refresher 7's.
 4. Serve Jaeger over HTTPS. The `https` listener's `*.kube.internal` already
    accepts the route, since Gateway API wildcards match any depth, but the
    certificate's `*` covers one label, so Zen rejects it with
    `SSL_ERROR_BAD_CERT_DOMAIN`. Add a second HTTPS listener for
    `*.otel.${CLUSTER_DOMAIN}` with its own Secret; cert-manager issues the
-   certificate from the Gateway's annotation, as in lesson 4. The answer is
+   certificate from the Gateway's annotation, as in refresher 4. The answer is
    below.
 5. Harder: lock the namespace down with CiliumNetworkPolicies, one service at
    a time, using Hubble to see what each one needs. Allow the `ingress`
@@ -667,8 +667,8 @@ winning. Then open <https://jaeger.otel.kube.internal/jaeger/ui/> in Zen.
 - `frontend-proxy` serves the shop and every UI under `otel.kube.internal`.
 - Traces in Jaeger and flows in Hubble show the same calls from the
   application and the network side.
-- [Lesson 12](12-istio-ambient.md) plans Istio ambient beside Cilium;
-  [lesson 13](13-keda.md) scales the shop's Kafka consumer.
+- [Refresher 12](12-istio-ambient.md) plans Istio ambient beside Cilium;
+  [refresher 13](13-keda.md) scales the shop's Kafka consumer.
 
 **Further reading**
 

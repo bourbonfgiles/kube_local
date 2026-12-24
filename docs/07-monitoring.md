@@ -14,7 +14,7 @@ login from SOPS; and the network as graphs as well as flows.
 
 **Charts declare what to scrape; Prometheus finds it, Grafana shows it.**
 
-**Why:** later lessons decide things from metrics: Flagger promotes or rolls
+**Why:** later refreshers decide things from metrics: Flagger promotes or rolls
 back a canary on Hubble's HTTP metrics, and KEDA scales on Kafka lag.
 
 ![ServiceMonitors become scrape config through the Prometheus Operator, Prometheus scrapes cilium-agent, Hubble and the rest, Grafana queries it with PromQL](images/07-monitoring.svg)
@@ -48,9 +48,9 @@ auth, never on a public route.
 
 ## 3. Prerequisites
 
-![Prerequisites: Cilium under its HelmRelease (lesson 2), SOPS (lesson 5), the Discord Alert (lesson 6), about 2 GB of spare memory; kubectl, helm, flux, hubble, sops, openssl, curl, jq, sofka or k9s](images/07-prerequisites.svg)
+![Prerequisites: Cilium under its HelmRelease (refresher 2), SOPS (refresher 5), the Discord Alert (refresher 6), about 2 GB of spare memory; kubectl, helm, flux, hubble, sops, openssl, curl, jq, sofka or k9s](images/07-prerequisites.svg)
 
-From [lesson 2](02-flux.md), [lesson 5](05-sops.md) and [lesson 6](06-flux-operator.md); tools from [lesson 0](00-tools.md). Check the memory:
+From [refresher 2](02-flux.md), [refresher 5](05-sops.md) and [refresher 6](06-flux-operator.md); tools from [refresher 0](00-tools.md). Check the memory:
 
 ```bash
 kubectl --context k3d-dev top nodes
@@ -244,7 +244,7 @@ kubectl --context k3d-dev -n monitoring create secret generic grafana-admin \
 grep -c '^sops:' "$f"
 ```
 
-Expected: `1`: encrypted. Lesson 5's Kustomization `secrets` applies it once
+Expected: `1`: encrypted. Refresher 5's Kustomization `secrets` applies it once
 `infra-base` has made the `monitoring` namespace. Until then Grafana's pod
 waits in `CreateContainerConfigError`, then starts by itself.
 
@@ -377,7 +377,7 @@ data:
     # ── end new ──
 ```
 
-`labelsContext` adds who-talked-to-whom labels to the HTTP metrics; lesson
+`labelsContext` adds who-talked-to-whom labels to the HTTP metrics; refresher
 10's canary checks need them. `bootstrap.sh` reads this ConfigMap too, and on
 a new cluster leaves the ServiceMonitors off until the CRDs exist.
 
@@ -443,7 +443,7 @@ spec:
 
 ### 5.6 Failures in monitoring to Discord
 
-**Problem:** lesson 6's Alert only covers the namespaces it lists.
+**Problem:** refresher 6's Alert only covers the namespaces it lists.
 
 **Change:** two lines for `monitoring`.
 
@@ -538,7 +538,7 @@ spec:
 ### 5.7 podinfo's ServiceMonitor
 
 **Change:** scrape podinfo's own `/metrics`. It goes with podinfo, so it
-leaves with podinfo in lesson 10. It's committed in 6.2, once the
+leaves with podinfo in refresher 10. It's committed in 6.2, once the
 ServiceMonitor CRD exists: before that, Kustomization `apps-base` can't
 apply it.
 
@@ -632,7 +632,7 @@ Each row is one commit, then its revert. Try any you like.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Another chart's ServiceMonitors are ignored | Prometheus only selects the chart's own unless `*SelectorNilUsesHelmValues: false` | Keep 5.2's base values |
-| HelmRelease `cilium` fails to render ServiceMonitors | The CRD doesn't exist yet | Its `dependsOn` from 5.5. A sofka extra ([lesson 0](00-tools.md)): `:gitops` on the HelmRelease shows the edge and whether it's met |
+| HelmRelease `cilium` fails to render ServiceMonitors | The CRD doesn't exist yet | Its `dependsOn` from 5.5. A sofka extra ([refresher 0](00-tools.md)): `:gitops` on the HelmRelease shows the edge and whether it's met |
 | No `hubble_http*` series for some traffic | `httpV2` only covers traffic Cilium parses at L7: through the Gateway, or pods with an L7 CiliumNetworkPolicy | Send the traffic through the Gateway |
 | A new Grafana password doesn't work | Grafana reads its login from environment variables once at start; nothing restarts it (Reloader would) | Restart the Deployment. Here Grafana has no persistent storage, so a restart recreates the admin user; with persistence, use `grafana cli admin reset-admin-password` |
 | Grafana's pod in `CreateContainerConfigError` | Secret `grafana-admin` isn't applied yet | Wait for Kustomization `secrets` |
@@ -662,7 +662,7 @@ Each row is one commit, then its revert. Try any you like.
 - Prometheus picks up every ServiceMonitor; Cilium, Hubble and podinfo ship
   theirs.
 - Grafana's login is a SOPS Secret; both UIs are on the HTTPS Gateway.
-- [Lesson 8](08-registry.md) mirrors images into the local registry.
+- [Refresher 8](08-registry.md) mirrors images into the local registry.
 
 **Further reading**
 

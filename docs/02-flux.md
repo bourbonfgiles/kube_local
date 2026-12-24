@@ -8,7 +8,7 @@ cd ~/repos/personal/kube_local
 
 ## What we're building
 
-Flux syncing this repo: the lesson 1 Gateway and podinfo coming from Git,
+Flux syncing this repo: the refresher 1 Gateway and podinfo coming from Git,
 and, last, Cilium itself managed by Flux.
 
 **From here on, Git is the only way to change the cluster.**
@@ -31,8 +31,8 @@ Each does one job and talks to the others through custom resources:
 | kustomize-controller | `Kustomization` | Applies every manifest under a path in an artifact, deletes what was removed (`prune`), reports health |
 | helm-controller | `HelmRelease` | Installs and upgrades a chart with given values, the way `helm upgrade --install` would |
 | notification-controller | `Provider`, `Alert`, `Receiver` | Sends events out (Slack, Discord), takes webhooks in |
-| image-reflector-controller | `ImageRepository`, `ImagePolicy` | Scans a registry's tags and picks one ([lesson 9](09-image-promotion.md)) |
-| image-automation-controller | `ImageUpdateAutomation` | Commits the picked tag back to Git ([lesson 9](09-image-promotion.md)) |
+| image-reflector-controller | `ImageRepository`, `ImagePolicy` | Scans a registry's tags and picks one ([refresher 9](09-image-promotion.md)) |
+| image-automation-controller | `ImageUpdateAutomation` | Commits the picked tag back to Git ([refresher 9](09-image-promotion.md)) |
 
 Everything runs on a loop: every `spec.interval`, each object is reconciled
 again. That's what makes drift correct itself.
@@ -45,7 +45,7 @@ again. That's what makes drift correct itself.
 ### Repo layout
 
 Bootstrap writes only `clusters/dev/flux-system/`. Every other file is yours.
-`<component>` stands for each chart added in later lessons:
+`<component>` stands for each chart added in later refreshers:
 
 **Example only: the pattern, nothing to create here**
 ```text
@@ -62,7 +62,7 @@ infrastructure/
     route.yaml                 HTTPRoute, hostname <component>.${CLUSTER_DOMAIN}
   dev/<component>/             Only what differs on this cluster, named after clusters/dev
     values.yaml                ConfigMap <component>-values-dev
-  dev-config/<component>/      Objects only this cluster has, whose CRDs come from a chart (lesson 4)
+  dev-config/<component>/      Objects only this cluster has, whose CRDs come from a chart (refresher 4)
 apps/
   base/<app>/, dev/<app>/      The same split for applications
 ```
@@ -106,7 +106,7 @@ every file under their path before applying it:
 | --- | --- | --- |
 | `CLUSTER_NAME` | The overlay ConfigMap a base HelmRelease reads: `podinfo-values-${CLUSTER_NAME}` | `eks`, so it reads `podinfo-values-eks` |
 | `CLUSTER_DOMAIN` | Hostnames on routes, the Gateway and Canaries: `podinfo.${CLUSTER_DOMAIN}` | Your real domain |
-| `CLUSTER_ISSUER` | Added in [lesson 4](04-cert-manager.md) on `infra-base`: the cert-manager issuer the Gateway names | An ACME issuer |
+| `CLUSTER_ISSUER` | Added in [refresher 4](04-cert-manager.md) on `infra-base`: the cert-manager issuer the Gateway names | An ACME issuer |
 
 > [!WARNING]
 > An unset variable becomes an empty string, not an error: a typo gives
@@ -145,9 +145,9 @@ tokens and keys.
 
 ## 3. Prerequisites
 
-![Prerequisites: the platform from bootstrap.sh with nothing left from lesson 1, and lesson 1's gateway.yaml; flux, kubectl, helm, git, jq, sofka or k9s and a GitHub token on your machine](images/02-prerequisites.svg)
+![Prerequisites: the platform from bootstrap.sh with nothing left from refresher 1, and refresher 1's gateway.yaml; flux, kubectl, helm, git, jq, sofka or k9s and a GitHub token on your machine](images/02-prerequisites.svg)
 
-The Gateway file is kept from [lesson 1](01-cilium.md); the token is made in step 5.1 and not kept. Tools from [lesson 0](00-tools.md). Check the cluster:
+The Gateway file is kept from [refresher 1](01-cilium.md); the token is made in step 5.1 and not kept. Tools from [refresher 0](00-tools.md). Check the cluster:
 
 ```bash
 flux --context k3d-dev check --pre
@@ -208,7 +208,7 @@ spec:
 
 helm-controller installs and upgrades the chart, but every change is another
 `kubectl apply` from someone's laptop, and nothing records it. The rest of
-this lesson makes Git the only way in.
+this refresher makes Git the only way in.
 
 ## 5. Configure
 
@@ -267,8 +267,8 @@ flux bootstrap github --context k3d-dev \
 | Flag | Why |
 | --- | --- |
 | `--path clusters/dev` | Kustomization `flux-system` applies everything under this folder. It's the entry point. Relative to the repo root. |
-| `--components-extra ...` | The image controllers for lesson 9. Adding them later means bootstrapping again, until lesson 6 makes them a list in Git. |
-| `--read-write-key` | The deploy key can push, also for lesson 9. A read-only key isn't upgraded in place. |
+| `--components-extra ...` | The image controllers for refresher 9. Adding them later means bootstrapping again, until refresher 6 makes them a list in Git. |
+| `--read-write-key` | The deploy key can push, also for refresher 9. A read-only key isn't upgraded in place. |
 
 Then drop the token and fetch bootstrap's commit:
 
@@ -288,7 +288,7 @@ The Secret is the deploy key; the same key shows under the repo's
 
 ### 5.3 The Gateway, from Git
 
-**Problem:** lesson 1's Gateway was applied by hand.
+**Problem:** refresher 1's Gateway was applied by hand.
 
 **Change:** copy it into `infrastructure/base/gateway/` and add the first
 layer. Nothing but Kustomization files goes under `clusters/dev/`:
@@ -499,8 +499,8 @@ spec:
 
 **Problem:** the Gateway in Git names `gatewayClassName: cilium`, but Cilium
 itself was installed by `bootstrap.sh` with `helm`. A repo that holds the
-Gateway but not Cilium can't rebuild a working cluster, and later lessons
-change Cilium's values through Git (Hubble metrics in lesson 7).
+Gateway but not Cilium can't rebuild a working cluster, and later refreshers
+change Cilium's values through Git (Hubble metrics in refresher 7).
 
 **Change:** a HelmRelease with the same release name and namespace. It
 upgrades the existing `cilium` release instead of installing a second one,
@@ -790,7 +790,7 @@ sofka / k9s: `:helmreleases all`.
 
 ## 8. Experiment: Helm drift
 
-The one behaviour that surprises Argo CD users. Later lessons need the
+The one behaviour that surprises Argo CD users. Later refreshers need the
 result, so do both steps.
 
 ### 8.1 helm-controller ignores drift by default
@@ -874,7 +874,7 @@ flux --context k3d-dev reconcile helmrelease podinfo -n podinfo
 kubectl --context k3d-dev -n podinfo get service podinfo
 ```
 
-Drift detection stays on from here; later lessons expect it.
+Drift detection stays on from here; later refreshers expect it.
 
 Undo is `git revert`, pushed: each revert is a new Helm revision, not a Helm
 rollback.
@@ -885,9 +885,9 @@ rollback.
 | --- | --- | --- |
 | Nothing happens after a commit | The GitRepository reads GitHub, not your checkout | `git push`, then `flux --context k3d-dev reconcile kustomization flux-system --with-source` |
 | A new chart's first install logs `ValuesError: could not resolve ConfigMap chart values reference '<ns>/<name>-values-dev' ... not found` for about 30 seconds | `infra-base` applies the HelmRelease; `infra-dev` applies the dev ConfigMap only once `infra-base` is Ready. helm-controller retries, and upgrades never hit it. | Wait. If it outlasts `infra-dev` going Ready, the dev ConfigMap's file is missing from `infrastructure/dev/<component>/`, or its name doesn't match |
-| A Kustomization fails with `no matches for kind` | It applies an object whose CRD comes from a chart that isn't installed yet. If the chart's dependencies are in the same Kustomization, they wait on each other forever. | Give such objects their own layer ([lesson 4](04-cert-manager.md)) |
+| A Kustomization fails with `no matches for kind` | It applies an object whose CRD comes from a chart that isn't installed yet. If the chart's dependencies are in the same Kustomization, they wait on each other forever. | Give such objects their own layer ([refresher 4](04-cert-manager.md)) |
 | A hostname comes out as `podinfo.` | A `${...}` variable is unset or mistyped: it becomes an empty string | Check the name against `spec.postBuild.substitute` |
-| `git push` is rejected | Flux committed to `master` (bootstrap now, image automation in lesson 9) | `git pull`, then push |
+| `git push` is rejected | Flux committed to `master` (bootstrap now, image automation in refresher 9) | `git pull`, then push |
 
 ## 10. Coming from Argo CD
 
@@ -900,8 +900,8 @@ rollback.
 | Self-heal | Default for manifests, at `interval`; `driftDetection` for HelmReleases |
 | Disable auto-sync | `suspend: true` in Git, or `flux suspend` (itself drift Flux won't revert) |
 | UI diff | `flux diff kustomization` |
-| Argo Rollouts | Flagger ([lesson 10](10-flagger.md)) |
-| Argo CD Image Updater | Image automation controllers ([lesson 9](09-image-promotion.md)) |
+| Argo Rollouts | Flagger ([refresher 10](10-flagger.md)) |
+| Argo CD Image Updater | Image automation controllers ([refresher 9](09-image-promotion.md)) |
 
 How they behave differently:
 
@@ -922,7 +922,7 @@ How they behave differently:
   cluster, `dev/` only this one; values are ConfigMaps in `valuesFrom`.
 - Cilium, the Gateway and podinfo all come from Git, and HelmRelease drift
   detection is on.
-- [Lesson 3](03-external-dns.md) makes every route's hostname resolve.
+- [Refresher 3](03-external-dns.md) makes every route's hostname resolve.
 
 **Further reading**
 

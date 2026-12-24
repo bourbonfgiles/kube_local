@@ -14,8 +14,8 @@ and a clear picture of tags versus digests.
 **A tag can move; a digest can't.**
 
 **Why:** many teams mirror vendor images into ECR so clusters never pull
-from the internet directly. Lesson 9 promotes images from this mirror, and
-lesson 14 builds into it.
+from the internet directly. Refresher 9 promotes images from this mirror, and
+refresher 14 builds into it.
 
 ![skopeo copies the upstream podinfo image into the registry container, which nodes reach as k3d-registry.localhost:5000, and pods pull from it](images/08-registry.svg)
 
@@ -57,9 +57,9 @@ rule or a pipeline running the same `skopeo copy`.
 
 ## 3. Prerequisites
 
-![Prerequisites: the registry container from dotfiles and podinfo from lesson 2; skopeo, curl, jq, kubectl, sofka or k9s](images/08-prerequisites.svg)
+![Prerequisites: the registry container from dotfiles and podinfo from refresher 2; skopeo, curl, jq, kubectl, sofka or k9s](images/08-prerequisites.svg)
 
-podinfo from [lesson 2](02-flux.md); tools from [lesson 0](00-tools.md). `skopeo` is in the Fedora Silverblue base image (`brew install skopeo` on macOS). Check the registry:
+podinfo from [refresher 2](02-flux.md); tools from [refresher 0](00-tools.md). `skopeo` is in the Fedora Silverblue base image (`brew install skopeo` on macOS). Check the registry:
 
 ```bash
 curl -s localhost:5050/v2/_catalog | jq
@@ -183,7 +183,7 @@ the digest it resolved. When a pull fails,
 Events.
 
 sofka / k9s: `:pods podinfo`, `d`, the `Image ID` line. sofka extra
-([lesson 0](00-tools.md)): `X` names `ErrImagePull` and the event behind it.
+([refresher 0](00-tools.md)): `X` names `ErrImagePull` and the event behind it.
 
 ## 8. Experiment
 
@@ -200,7 +200,7 @@ Each row is one commit, then its revert. Try any you like.
 
 ### 8.1 Move a tag under running pods
 
-Full steps: the result surprises, and lesson 9 depends on understanding it.
+Full steps: the result surprises, and refresher 9 depends on understanding it.
 
 **Change:** `image.pullPolicy: Always`, so the kubelet resolves the tag to a
 digest again on every pod start.
@@ -276,7 +276,7 @@ the same (the table above).
 
 Repair the mirror: copy upstream's real `6.7.0` back over the tag, and
 restart. This isn't a rollback: Git said `6.7.0` throughout. The upgrade to
-`6.7.1` is lesson 9, done by Flux.
+`6.7.1` is refresher 9, done by Flux.
 
 ```bash
 skopeo copy --all --dest-tls-verify=false \
@@ -352,17 +352,17 @@ kubectl --context k3d-dev -n podinfo get pods
 | Mirrored digest differs from upstream | `skopeo copy` without `--all` copied one architecture | Copy with `--all` |
 
 > [!WARNING]
-> Semver promotion in [lesson 9](09-image-promotion.md) trusts that tags
+> Semver promotion in [refresher 9](09-image-promotion.md) trusts that tags
 > never change, and nothing here enforces it.
 
 ## 10. Exercises
 
-1. Mirror an image needed later: `registry.k8s.io/pause:3.10` for lesson 14.
+1. Mirror an image needed later: `registry.k8s.io/pause:3.10` for refresher 14.
 2. Find a multi-arch image's manifest list:
    `skopeo inspect --raw docker://localhost:5050/podinfo:6.7.1 | jq`.
 3. Harder: run Zot as a HelmRelease (built-in auth, RBAC, scanning) as a
    second, ECR-like registry. Pods then need an `imagePullSecret`, and
-   lesson 9's ImageRepository a `secretRef`.
+   refresher 9's ImageRepository a `secretRef`.
 
 ## 11. Summary
 
@@ -371,7 +371,7 @@ kubectl --context k3d-dev -n podinfo get pods
 - `skopeo copy --all` mirrors an image with its upstream digest.
 - A tag can be re-pointed; a digest can't. Without tag immutability, only a
   digest says exactly what runs.
-- [Lesson 9](09-image-promotion.md) lets Flux promote new tags from this
+- [Refresher 9](09-image-promotion.md) lets Flux promote new tags from this
   mirror.
 
 **Further reading**

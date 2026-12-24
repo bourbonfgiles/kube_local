@@ -1,7 +1,7 @@
 # Decisions
 
 One page per choice that shapes the cluster: what was picked, what it costs,
-and what would change on EKS. The lessons hold the detail; these hold the why.
+and what would change on EKS. The refreshers hold the detail; these hold the why.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -11,4 +11,4 @@ and what would change on EKS. The lessons hold the detail; these hold the why.
 | [0004](0004-istio-ambient.md) | Istio ambient beside Cilium; the edge stays on Cilium | Proposed |
 | [0005](0005-kro.md) | kro for the platform layer, not Kratix and Backstage | Proposed |
 
-Accepted means built; Proposed means its lesson isn't written yet.
+Accepted means built; Proposed means its refresher isn't written yet.

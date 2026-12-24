@@ -1,46 +1,46 @@
-# Learning path
+# Refreshers
 
-Seventeen lessons on top of the platform, after a short one on the tools, and
-four more planned. Each one installs an upstream product through Flux, and
+Seventeen refreshers on top of the platform, after a short one on the tools,
+and four more planned. Each one installs an upstream product through Flux, and
 every change after that is a commit. The `helm` / `kubectl apply` equivalent
 is shown once, for comparison, never run. You write manifests and values,
 never application code.
 
-## How a lesson is laid out
+## How a refresher is laid out
 
-Every lesson opens with `cd ~/repos/personal/kube_local`; after that, paths
+Every refresher opens with `cd ~/repos/personal/kube_local`; after that, paths
 and commands are relative to the repo. Then `## What we're building`: the
 outcome, **Why:** it matters, and a card diagram of how it works. Then numbered sections, any
 left out that add nothing:
 
 | # | Section | What's in it |
 | --- | --- | --- |
-| 1 | **Concepts** | The controllers, kinds and terms the lesson uses, in tables, before they're used. |
+| 1 | **Concepts** | The controllers, kinds and terms the refresher uses, in tables, before they're used. |
 | 2 | **On EKS** | What you'd run there instead, and what changes. |
 | 3 | **Prerequisites** | A card of what must already be in the cluster and the tools on your machine, then the checks as commands. |
 | 4 | **By hand, for comparison** | The `helm` / `kubectl apply` it replaces, marked **Example only**. Read, don't run. |
 | 5 | **Configure** | A kind / name / file table, then one step per change: **Problem:**, **Change:**, the file, and a field / why table where fields aren't obvious. |
 | 6 | **Deploy** | Commit, push, reconcile. |
 | 7 | **Verify** | Checks with their expected output: a kubectl command, then a `sofka / k9s:` line with the keys. |
-| 8 | **Experiment** | A change / file / result table, each row one commit if you want to try it. Full steps only where something surprises or a later lesson needs it. |
+| 8 | **Experiment** | A change / file / result table, each row one commit if you want to try it. Full steps only where something surprises or a later refresher needs it. |
 | 9 | **Troubleshooting** | A symptom / cause / fix table; limits as alerts. |
 | 10 | **Exercises** | Only the ones worth doing, easy first, hardest last. |
 | 11 | **Coming from Argo CD** | Where there's a comparison. |
-| 12 | **Summary** | A few bullets, the next lesson, and **Further reading**. |
+| 12 | **Summary** | A few bullets, the next refresher, and **Further reading**. |
 
-Numbers follow the order, so a lesson that skips a section renumbers the
+Numbers follow the order, so a refresher that skips a section renumbers the
 rest.
 
-The lessons build one cluster in order: each assumes every lesson before it
+The refreshers build one cluster in order: each assumes every refresher before it
 is done, and nothing is optional. The **Uses** column below says which
-earlier lessons it leans on most.
+earlier refreshers it leans on most.
 
-Lesson 1 is the exception: Cilium is the CNI, so it and the first Gateway
-come before Flux, by hand. Lesson 2 is Flux itself. Lesson 0 is a reference for the three tools you look with.
+Refresher 1 is the exception: Cilium is the CNI, so it and the first Gateway
+come before Flux, by hand. Refresher 2 is Flux itself. Refresher 0 is a reference for the three tools you look with.
 
-## Lessons
+## Refreshers
 
-| # | Lesson | You end up with | Uses |
+| # | Refresher | You end up with | Uses |
 | --- | --- | --- | --- |
 | 0 | [kubectl, sofka and k9s](00-tools.md) | Every check three ways; sofka's troubleshooting views | Platform |
 | 1 | [Cilium and Gateway API](01-cilium.md) | A Gateway and routes, Hubble flows | Platform |
@@ -65,19 +65,19 @@ come before Flux, by hand. Lesson 2 is Flux itself. Lesson 0 is a reference for 
 
 > [!IMPORTANT]
 > Every command runs in a terminal on your machine, unless its block starts
-> with a comment such as `# in the pod shell`. Lessons 2 onwards run from
+> with a comment such as `# in the pod shell`. Refreshers 2 onwards run from
 > `~/repos/personal/kube_local`, so `apps/...`, `infrastructure/...` and plain
 > `git` are relative to it. Paths outside the repo are written in full, and a
-> lesson that leaves the repo `cd`s back.
+> refresher that leaves the repo `cd`s back.
 
 Everything lives side by side in `~/repos/personal`:
 
 | Folder | What |
 | --- | --- |
 | `~/repos/personal/dotfiles` | The machine and the CNI-less cluster |
-| `~/repos/personal/kube_local` | This repo: the platform, the lessons, and everything Flux applies |
-| `~/repos/personal/scratch` | Not a repo. Lessons 0 and 1 and the odd local check |
-| `~/repos/personal/karpenter`, `~/repos/personal/FlameGraph` | Clones for lessons 14 and 15 |
+| `~/repos/personal/kube_local` | This repo: the platform, the refreshers, and everything Flux applies |
+| `~/repos/personal/scratch` | Not a repo. Refreshers 0 and 1 and the odd local check |
+| `~/repos/personal/karpenter`, `~/repos/personal/FlameGraph` | Clones for refreshers 14 and 15 |
 
 Every command names the cluster, so a work context can never be hit by
 mistake:
@@ -97,9 +97,9 @@ A pod shell is `kubectl exec -it`, or `s` on the pod in sofka or k9s.
 ## Tools on your machine
 
 These are binaries on your PATH, separate from anything in the cluster. Each
-lesson lists the ones it needs.
+refresher lists the ones it needs.
 
-| Tool | Lessons | Comes from |
+| Tool | Refreshers | Comes from |
 | --- | --- | --- |
 | `kubectl`, `helm`, `sofka`, `k9s` | All | dotfiles brewfile |
 | `cilium`, `hubble` | 1, 6, 7 | dotfiles brewfile |
@@ -119,10 +119,10 @@ and run `chezmoi apply` rather than installing it by hand.
 
 ## How you work
 
-**Through Git.** From lesson 2 on, nothing is applied by hand except
-Secrets until lesson 5 and builds or registry pushes. You write a file, commit,
+**Through Git.** From refresher 2 on, nothing is applied by hand except
+Secrets until refresher 5 and builds or registry pushes. You write a file, commit,
 push, and `flux reconcile` rather than wait. `~/repos/personal/scratch` is only
-for lessons 0 and 1 and the odd local check.
+for refreshers 0 and 1 and the odd local check.
 
 **Files.** Every file block is titled **Write `path`** (new) or **Replace
 `path`**. A Replace has two whole-file blocks: **Before**, what the file holds
@@ -130,10 +130,10 @@ now, and **After**, what to paste over it, with new or changed lines between
 `# ── new ──` and `# ── end new ──`. Both markers are plain comments, so the
 block still pastes as valid YAML. Anything else is labelled **Example only**.
 
-**What stays.** podinfo is the example app for lessons 2 to 10, retired at the
-end of lesson 10. Everything else you install is kept.
+**What stays.** podinfo is the example app for refreshers 2 to 10, retired at the
+end of refresher 10. Everything else you install is kept.
 
-**With Flux.** The same objects as files in the repo, in the layout lesson 2
+**With Flux.** The same objects as files in the repo, in the layout refresher 2
 sets up:
 
 **Example only: the layout**
@@ -146,17 +146,17 @@ sets up:
 ```
 
 A chart's values file becomes a ConfigMap that the HelmRelease reads.
-[Lesson 2](02-flux.md) explains the layout and
+[Refresher 2](02-flux.md) explains the layout and
 that mapping.
 
 ## Working in sofka and k9s
 
-Every object in these lessons has a view in both: `:` then the resource's
+Every object in these refreshers has a view in both: `:` then the resource's
 plural name (`:gateways`, `:httproutes`, `:helmreleases`, `:certificates`),
 then the namespace as a word: `:pods podinfo`, or `:pods all`. No `-n` or `-A`
 inside the apps.
-The lessons give the kubectl command first, then a `sofka / k9s:` line; the
-keys are the same in both unless that line splits them. [Lesson 0](00-tools.md) has the full side by side, with kubectl.
+The refreshers give the kubectl command first, then a `sofka / k9s:` line; the
+keys are the same in both unless that line splits them. [Refresher 0](00-tools.md) has the full side by side, with kubectl.
 
 | Does | sofka | k9s |
 | --- | --- | --- |
@@ -184,18 +184,18 @@ The `flux` CLI covers the rest: `flux diff`, `flux events`.
   `flux --context k3d-dev events -A`. The repo README's Troubleshooting table
   covers the platform.
 
-## Planned lessons
+## Planned refreshers
 
 In order, after 17. Each still needs writing in the usual layout.
 
-| # | Lesson | You end up with | Uses |
+| # | Refresher | You end up with | Uses |
 | --- | --- | --- | --- |
 | 18 | Policy and supply chain | Pod Security Admission labels on every namespace; Kyverno or the built-in `ValidatingAdmissionPolicy`, audit then enforce; mirrored images signed with cosign and refused unsigned | 5, 8, 9, 17 |
 | 19 | IRSA against a real AWS account | An AWS account (root MFA, no root keys, IAM Identity Center, `aws sso login`, a budget alarm); the cluster's service account issuer published to S3 as an IAM OIDC provider; pods assuming roles with `AssumeRoleWithWebIdentity`; what Pod Identity changes on EKS. A k3s argument change, so `kube-delete` / `kube-create` | 2, 5 |
 | 20 | Upgrade drill | An alert on `apiserver_requested_deprecated_apis`, the signal EKS cluster insights reads; PDBs and topology spread across the zone labels; drains that respect them; a k3s minor bump, then a Cilium minor, restored from Git | 7, 14, 17 |
 | 21 | Platform with kro | A `ResourceGraphDefinition` that onboards a team: namespace, quota, `LimitRange`, RBAC, a Flux tenant `Kustomization`, mesh enrolment and policy by default. EKS Capabilities runs kro managed | 12, 18 |
 
-## More lessons
+## More refreshers
 
 Each is one or two charts and a clear thing to learn.
 
@@ -203,9 +203,9 @@ Each is one or two charts and a clear thing to learn.
 | --- | --- |
 | Security | **Tetragon**: Cilium's eBPF runtime security. Trace process execs and file access in pods. |
 | Security | **Trivy Operator**: vulnerability and config reports as CRDs you can browse in sofka or k9s. |
-| Observability | **Loki and Alloy**: logs next to the metrics from lesson 7. |
-| Observability | **An always-on eBPF profiler**: Grafana Pyroscope or the OpenTelemetry eBPF profiler, as a DaemonSet beside lesson 7. |
-| Observability | **Inspektor Gadget** in lesson 15: the book's BPF tools selected by namespace and pod, as EKS teams run them where there's no shell on the node. |
+| Observability | **Loki and Alloy**: logs next to the metrics from refresher 7. |
+| Observability | **An always-on eBPF profiler**: Grafana Pyroscope or the OpenTelemetry eBPF profiler, as a DaemonSet beside refresher 7. |
+| Observability | **Inspektor Gadget** in refresher 15: the book's BPF tools selected by namespace and pod, as EKS teams run them where there's no shell on the node. |
 | Resilience | **VPA with Goldilocks**: requests and limits recommended from real usage. |
 
 ## Diagrams

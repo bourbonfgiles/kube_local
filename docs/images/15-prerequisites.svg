@@ -37,7 +37,7 @@
   <text class="title" x="44" y="91" style="font-size:17px">Flux</text>
   <text class="desc" x="44" y="113">Syncing this repo</text>
   <rect class="chip" x="736" y="78" width="120" height="36" rx="18"/>
-  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Lesson 2</text>
+  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Refresher 2</text>
   <rect class="card" x="24" y="144" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="175" style="font-size:17px">About 3 GB of spare memory</text>
   <text class="desc" x="44" y="197">kubectl top nodes</text>

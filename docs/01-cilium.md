@@ -9,13 +9,13 @@ request.
 **One Gateway, many routes: Cilium is the network, the load balancer and the ingress.**
 
 **Why:** Cilium is this cluster's networking, load balancing and ingress in
-one. Every later lesson exposes its app through a Gateway, so routing has to
+one. Every later refresher exposes its app through a Gateway, so routing has to
 be understood before Flux starts managing it.
 
 ![curl reaches the LoadBalancer Service 10.89.0.200, then Gateway web, then HTTPRoute demo, which sends / to blue-podinfo and /green, the x-colour header or 10% to green-podinfo](images/01-gateway.svg)
 
-This lesson stays by hand, in `~/repos/personal/scratch/01/`: Cilium must
-exist before Flux can run. [Lesson 2](02-flux.md) moves the Gateway into Git.
+This refresher stays by hand, in `~/repos/personal/scratch/01/`: Cilium must
+exist before Flux can run. [Refresher 2](02-flux.md) moves the Gateway into Git.
 
 ## 1. Concepts
 
@@ -67,7 +67,7 @@ either way; only `gatewayClassName` changes.
 
 ![Prerequisites: Cilium healthy and GatewayClass cilium accepted, both from bootstrap.sh; kubectl, helm, cilium, hubble, curl, jq, sofka or k9s on your machine](images/01-prerequisites.svg)
 
-Both come from `bootstrap.sh`; the tools from [lesson 0](00-tools.md). Check them:
+Both come from `bootstrap.sh`; the tools from [refresher 0](00-tools.md). Check them:
 
 ```bash
 cilium --context k3d-dev status
@@ -482,7 +482,7 @@ kubectl --context k3d-dev delete namespace demo
 ```
 
 Keep `~/repos/personal/scratch/01/gateway.yaml`: it becomes Flux's first
-object in lesson 2.
+object in refresher 2.
 
 ## 8. Troubleshooting
 
@@ -518,7 +518,7 @@ object in lesson 2.
 - A Gateway owns the address and listeners; an HTTPRoute owns host, path,
   header and weight rules; both report attachment in `status`.
 - Hubble shows each request's path through the datapath.
-- [Lesson 2](02-flux.md) installs Flux and puts this Gateway in Git.
+- [Refresher 2](02-flux.md) installs Flux and puts this Gateway in Git.
 
 **Further reading**
 

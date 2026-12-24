@@ -9,7 +9,7 @@ cd ~/repos/personal/kube_local
 ## What we're building
 
 A new podinfo version taking 10%, then 20%... of traffic through the
-Gateway, promoted if healthy and rolled back if not. With lesson 9, a
+Gateway, promoted if healthy and rolled back if not. With refresher 9, a
 mirrored tag becomes a canary release with no hands involved.
 
 **A release reaches a slice of traffic first, and metrics decide if it goes further.**
@@ -41,14 +41,14 @@ Deployment, and from then on Flagger owns how changes to it reach traffic:
 | `MetricTemplate` | A Prometheus query returning one number, such as the canary's error rate |
 
 Flagger's Helm repository, `https://flagger.app`, publishes more than the
-controller. One HelmRepository serves both charts this lesson installs:
+controller. One HelmRepository serves both charts this refresher installs:
 
 | Chart | Installs | Here |
 | --- | --- | --- |
 | `flagger` | The controller, in `flagger-system` | Yes |
 | `loadtester` | The **loadtester**: Flagger's own image (`ghcr.io/fluxcd/flagger-loadtester`), running `hey` or `ghz` when a webhook calls it, so there's traffic to measure | Yes, in `podinfo` |
-| `grafana` | A Grafana with Flagger dashboards | No: lesson 7's Grafana |
-| `podinfo` | The demo app | No: lesson 2's OCIRepository, upstream's own chart |
+| `grafana` | A Grafana with Flagger dashboards | No: refresher 7's Grafana |
+| `podinfo` | The demo app | No: refresher 2's OCIRepository, upstream's own chart |
 
 The loadtester is not a separate project: it is built and released from
 Flagger's own repository, with its own version (`0.39.0` next to Flagger's
@@ -61,9 +61,9 @@ Load Balancer Controller). Argo Rollouts is the Argo-world equivalent.
 
 ## 3. Prerequisites
 
-![Prerequisites: the HTTPS Gateway (lesson 4), Prometheus with Hubble HTTP metrics (lesson 7), podinfo from the mirror with image automation (lessons 8 and 9); kubectl, helm, flux, curl, jq, sofka or k9s](images/10-prerequisites.svg)
+![Prerequisites: the HTTPS Gateway (refresher 4), Prometheus with Hubble HTTP metrics (refresher 7), podinfo from the mirror with image automation (refreshers 8 and 9); kubectl, helm, flux, curl, jq, sofka or k9s](images/10-prerequisites.svg)
 
-From [lesson 4](04-cert-manager.md), [lesson 7](07-monitoring.md), [lesson 8](08-registry.md) and [lesson 9](09-image-promotion.md); tools from [lesson 0](00-tools.md). Check them:
+From [refresher 4](04-cert-manager.md), [refresher 7](07-monitoring.md), [refresher 8](08-registry.md) and [refresher 9](09-image-promotion.md); tools from [refresher 0](00-tools.md). Check them:
 
 ```bash
 kubectl --context k3d-dev get helmreleases -n monitoring
@@ -95,7 +95,7 @@ helm --kube-context k3d-dev upgrade podinfo oci://ghcr.io/stefanprodan/charts/po
 
 ## 5. Configure and deploy
 
-For the real podinfo, so lesson 9's commits become canaries.
+For the real podinfo, so refresher 9's commits become canaries.
 
 | Kind | Name | File | Change |
 | --- | --- | --- | --- |
@@ -116,7 +116,7 @@ For the real podinfo, so lesson 9's commits become canaries.
 
 ### 5.1 Flagger
 
-**Change:** the chart, pointed at Gateway API and lesson 7's Prometheus.
+**Change:** the chart, pointed at Gateway API and refresher 7's Prometheus.
 
 ```bash
 mkdir -p infrastructure/base/flagger
@@ -187,7 +187,7 @@ data:
 | Value | Why |
 | --- | --- |
 | `meshProvider: gatewayapi:v1` | Flagger shifts traffic by writing HTTPRoute weights |
-| `prometheus.install: false` | Lesson 7's Prometheus is used instead of the chart's own |
+| `prometheus.install: false` | Refresher 7's Prometheus is used instead of the chart's own |
 | `metricsServer` | Where Flagger runs metric queries |
 
 Its namespace goes in the Alert:
@@ -333,7 +333,7 @@ spec:
 ### 5.3 The Canary
 
 **Change:** a Canary for Deployment `podinfo`. Flagger writes podinfo's
-HTTPRoute from `spec.service.gatewayRefs`, so lesson 4's
+HTTPRoute from `spec.service.gatewayRefs`, so refresher 4's
 `sectionName: https` pin moves here.
 
 **Write `apps/base/podinfo/canary.yaml`**
@@ -681,7 +681,7 @@ metrics, which Cilium doesn't export.
 **Change:** a MetricTemplate on Hubble's HTTP metrics, counting the
 canary's share of 5xx responses. Canary pods run as Deployment `podinfo`,
 primary as `podinfo-primary`. `destination_workload` and
-`destination_namespace` exist only with lesson 7's `labelsContext`. Run the
+`destination_namespace` exist only with refresher 7's `labelsContext`. Run the
 query in Prometheus first.
 
 **Write `apps/base/podinfo/metric-template.yaml`**
@@ -858,7 +858,7 @@ flux --context k3d-dev reconcile kustomization apps-dev --with-source
 sofka / k9s: `d` on the Canary; `:pods flagger-system`, `l`.
 
 > [!TIP]
-> A sofka extra ([lesson 0](00-tools.md)): open `:canaries podinfo` before
+> A sofka extra ([refresher 0](00-tools.md)): open `:canaries podinfo` before
 > the faulty release. `T` on the Canary records each condition change with a
 > timestamp, `E` gives Flagger's events for each failed check, and `T` on
 > Deployment `podinfo` shows the canary scaling up and back to zero.
@@ -870,13 +870,13 @@ sofka / k9s: `d` on the Canary; `:pods flagger-system`, `l`.
 | Deployment `podinfo` sits at 0 replicas | Expected: traffic goes to `podinfo-primary`; the original runs only during a canary | Look at `podinfo-primary` |
 | A faulty release is promoted | The Canary has no `metrics`, or the query returns nothing | 7.3's MetricTemplate; run its query in Prometheus |
 | Analysis fails with no data | No traffic to measure | The loadtester webhook; check `loadtester` is Ready |
-| No `destination_workload` label on Hubble metrics | `labelsContext` is missing from Cilium's values | [Lesson 7](07-monitoring.md) step 5.5 |
+| No `destination_workload` label on Hubble metrics | `labelsContext` is missing from Cilium's values | [Refresher 7](07-monitoring.md) step 5.5 |
 | Helm and Flagger fight over replicas | Drift detection without the `/spec/replicas` ignore | 5.5 |
 | The rollback worked, but Git still holds the bad version | A rollback reverts the cluster, not Git | `git revert` the commit |
 
 ## 9. Exercises
 
-1. Mirror a new tag (lesson 9 commits it) and watch the whole chain: commit,
+1. Mirror a new tag (refresher 9 commits it) and watch the whole chain: commit,
    HelmRelease upgrade, canary analysis, promotion.
 2. Add a latency check from `hubble_http_request_duration_seconds`.
 3. Harder: replace the weighted rollout with header-based A/B testing
@@ -885,13 +885,13 @@ sofka / k9s: `d` on the Canary; `:pods flagger-system`, `l`.
 
 ## 10. Retire podinfo
 
-podinfo was the example workload for lessons 2 to 10; nothing after this
+podinfo was the example workload for refreshers 2 to 10; nothing after this
 needs it. Flagger stays, and so do the app layers, for the next apps.
 
 **Change:** delete podinfo's folders, keep each layer's folder with a
 `.gitkeep` (Git can't hold an empty folder), take podinfo's lines out of
 the Alert, and remove Flux's commit-signing key
-([lesson 9](09-image-promotion.md), 5.4): its Secret, and its public half
+([refresher 9](09-image-promotion.md), 5.4): its Secret, and its public half
 from `git-signers`. One commit.
 
 **Replace `infrastructure/dev-config/flux/notifications.yaml`**
@@ -987,7 +987,7 @@ spec:
     - { kind: HelmRepository, name: "*", namespace: flagger-system }
 ```
 
-`git-signers` is rebuilt with lesson 6's command, without `fluxcdbot`:
+`git-signers` is rebuilt with refresher 6's command, without `fluxcdbot`:
 
 ```bash
 git pull
@@ -1019,7 +1019,7 @@ the Canary.
   MetricTemplate on Hubble's HTTP metrics.
 - A failed analysis rolls the cluster back; Git still needs a revert.
 - podinfo is retired; Flagger and the app layers stay.
-- [Lesson 11](11-otel-demo.md) deploys a 20-service shop.
+- [Refresher 11](11-otel-demo.md) deploys a 20-service shop.
 
 **Further reading**
 

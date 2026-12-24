@@ -65,6 +65,6 @@
   <path class="tip" d="M444.0 666 L456.0 666 L450.0 674 Z"/>
   <rect class="done" x="24.0" y="680" width="852.0" height="84" rx="10"/>
   <text class="title c" x="450.0" y="708">6. Ready for Flux</text>
-  <text class="ctrl c" x="450.0" y="730">lesson 2</text>
+  <text class="ctrl c" x="450.0" y="730">refresher 2</text>
   <text class="desc c" x="450.0" y="750">Everything after this is Git</text>
 </svg>

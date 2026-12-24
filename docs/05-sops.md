@@ -13,7 +13,7 @@ kustomize-controller decrypting them into the cluster.
 
 **Secrets go in Git encrypted; only the cluster and you can open them.**
 
-**Why:** lessons 3 and 4 left two Secrets made by hand, which a rebuild
+**Why:** refreshers 3 and 4 left two Secrets made by hand, which a rebuild
 loses. With SOPS, Git holds every Secret too, and nothing in the cluster is
 made by hand except the decryption key.
 
@@ -55,9 +55,9 @@ access, or for people outside AWS.
 
 ## 3. Prerequisites
 
-![Prerequisites: the hand-made Secrets external-dns/externaldns-tsig (lesson 3) and cert-manager/local-ca (lesson 4), SOPS_AGE_KEY_CMD from dotfiles; sops, age, age-keygen, secret-tool, openssl, kubectl, flux, git, sofka or k9s](images/05-prerequisites.svg)
+![Prerequisites: the hand-made Secrets external-dns/externaldns-tsig (refresher 3) and cert-manager/local-ca (refresher 4), SOPS_AGE_KEY_CMD from dotfiles; sops, age, age-keygen, secret-tool, openssl, kubectl, flux, git, sofka or k9s](images/05-prerequisites.svg)
 
-This lesson moves the two Secrets from [lesson 3](03-external-dns.md) and [lesson 4](04-cert-manager.md) into Git. `age-keygen` comes with `age`; `secret-tool` is in the image; tools from [lesson 0](00-tools.md). Check them:
+This refresher moves the two Secrets from [refresher 3](03-external-dns.md) and [refresher 4](04-cert-manager.md) into Git. `age-keygen` comes with `age`; `secret-tool` is in the image; tools from [refresher 0](00-tools.md). Check them:
 
 ```bash
 kubectl --context k3d-dev get secret -n external-dns externaldns-tsig
@@ -116,7 +116,7 @@ the item: `secret-tool search --all service sops-age`, or Key Rack
 > it with the cluster and make two new keys (5.1 and 5.2), then redo 5.4
 > from the sources: BIND has the TSIG key. The CA key exists only in Git,
 > encrypted, so it's lost too: make and trust a new CA
-> ([lesson 4](04-cert-manager.md)). In a team, a lost key means asking to be
+> ([refresher 4](04-cert-manager.md)). In a team, a lost key means asking to be
 > added again.
 
 ### 5.2 A key for the cluster
@@ -223,7 +223,7 @@ at the end records how to decrypt it.
 running as you can read it.
 
 **Change:** check the encrypted copy decrypts to the same key, then delete
-the plain one. `ca.pem` stays: it's public, and lesson 4's trust steps use
+the plain one. `ca.pem` stays: it's public, and refresher 4's trust steps use
 it.
 
 ```bash
@@ -385,7 +385,7 @@ Expected: `NotFound`: `prune` deleted it.
 - Kustomization `secrets` decrypts `secrets/dev/` at apply time.
 - Adding or removing a key is two steps: `.sops.yaml`, then `sops
   updatekeys`.
-- [Lesson 6](06-flux-operator.md) hands Flux itself to Flux Operator.
+- [Refresher 6](06-flux-operator.md) hands Flux itself to Flux Operator.
 
 **Further reading**
 

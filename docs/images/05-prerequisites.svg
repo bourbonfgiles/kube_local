@@ -35,14 +35,14 @@
   <text class="head" x="24" y="36">In the cluster</text>
   <rect class="card" x="24" y="60" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="91" style="font-size:17px">Secret external-dns/externaldns-tsig</text>
-  <text class="desc" x="44" y="113">Made by hand; this lesson moves it into Git</text>
+  <text class="desc" x="44" y="113">Made by hand; this refresher moves it into Git</text>
   <rect class="chip" x="736" y="78" width="120" height="36" rx="18"/>
-  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Lesson 3</text>
+  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Refresher 3</text>
   <rect class="card" x="24" y="144" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="175" style="font-size:17px">Secret cert-manager/local-ca</text>
-  <text class="desc" x="44" y="197">Made by hand; this lesson moves it into Git</text>
+  <text class="desc" x="44" y="197">Made by hand; this refresher moves it into Git</text>
   <rect class="chip" x="736" y="162" width="120" height="36" rx="18"/>
-  <text class="ctrl c" x="796.0" y="185" style="font-size:14px">Lesson 4</text>
+  <text class="ctrl c" x="796.0" y="185" style="font-size:14px">Refresher 4</text>
   <rect class="card" x="24" y="228" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="259" style="font-size:17px">SOPS_AGE_KEY_CMD set</text>
   <text class="desc" x="44" y="281">Reads your key from the keyring</text>

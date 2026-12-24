@@ -1,6 +1,6 @@
 # 0002. Cilium as CNI and Gateway API implementation
 
-**Status**: Accepted. Built in lessons 1 and 2.
+**Status**: Accepted. Built in refreshers 1 and 2.
 
 ## Context
 
@@ -17,16 +17,16 @@ IPAM with L2 announcements standing in for a cloud load balancer.
 - One component for pod networking, Services, ingress, network policy and
   flow visibility.
 - eBPF throughout, which is the same kernel machinery as the BPF tools used
-  on the host (lesson 15).
+  on the host (refresher 15).
 - `Gateway` and `HTTPRoute` are portable: on EKS with the Load Balancer
   Controller only `gatewayClassName` changes.
 
 ## Costs
 
 - A bad Cilium value takes the network down, and Flux with it. Recovery is
-  lesson 2's: suspend the HelmRelease, fix the values in Git, rerun
+  refresher 2's: suspend the HelmRelease, fix the values in Git, rerun
   `bootstrap.sh` (it installs Git's version and values), push, resume.
-- Lessons 0 and 1 stay by hand: Cilium must exist before Flux can run.
+- Refreshers 0 and 1 stay by hand: Cilium must exist before Flux can run.
 - k3d needs its own settings, kept apart in `infrastructure/dev/` and
   `overlays/local/`.
 - A plain `NetworkPolicy` can't select the Gateway's `ingress` identity; it

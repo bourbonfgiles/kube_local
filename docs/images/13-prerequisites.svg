@@ -36,8 +36,8 @@
   <rect class="card" x="24" y="60" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="91" style="font-size:17px">The OpenTelemetry Demo</text>
   <text class="desc" x="44" y="113">Deployments accounting and kafka in otel-demo</text>
-  <rect class="chip" x="736" y="78" width="120" height="36" rx="18"/>
-  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Lesson 11</text>
+  <rect class="chip" x="733.2" y="78" width="122.80000000000001" height="36" rx="18"/>
+  <text class="ctrl c" x="794.6" y="101" style="font-size:14px">Refresher 11</text>
   <rect class="card" x="24" y="144" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="175" style="font-size:17px">metrics-server</text>
   <text class="desc" x="44" y="197">For the HPA</text>

@@ -243,8 +243,8 @@ flow('02-layers', 'The Kustomization layers', [
     ('apps-dev', './apps/dev', 'This cluster\'s application values', C, [1]),
 ])
 checklist('02-prerequisites', 'In the cluster', [
-    ('The platform from bootstrap.sh', 'Cilium, Gateway API CRDs, LB pool, BIND; nothing left from lesson 1', 'bootstrap.sh'),
-    ('Lesson 1\'s Gateway file', '~/repos/personal/scratch/01/gateway.yaml, moved into Git in 5.3', 'Lesson 1'),
+    ('The platform from bootstrap.sh', 'Cilium, Gateway API CRDs, LB pool, BIND; nothing left from refresher 1', 'bootstrap.sh'),
+    ('Refresher 1\'s Gateway file', '~/repos/personal/scratch/01/gateway.yaml, moved into Git in 5.3', 'Refresher 1'),
 ], YOURS, ['flux', 'kubectl', 'helm', 'git', 'jq', TUI, 'GitHub token, step 5.1'])
 
 # 3. ExternalDNS
@@ -256,8 +256,8 @@ flow('03-external-dns', 'From a route to a name', [
     ('5. Your machine', 'kube-internal-dns', 'Asks BIND for *.kube.internal', D),
 ])
 checklist('03-prerequisites', 'In the cluster', [
-    ('Flux syncing this repo and owning Cilium', 'Every Kustomization in flux-system Ready', 'Lesson 2'),
-    ('podinfo answering through the Gateway', 'podinfo.kube.internal on 10.89.0.200', 'Lesson 2'),
+    ('Flux syncing this repo and owning Cilium', 'Every Kustomization in flux-system Ready', 'Refresher 2'),
+    ('podinfo answering through the Gateway', 'podinfo.kube.internal on 10.89.0.200', 'Refresher 2'),
     ('BIND answering', 'kube.internal on 10.89.0.250', 'bootstrap.sh'),
     ('Your machine asks BIND', 'The kube-internal-dns unit on k3d0', 'os_build'),
 ], YOURS, ['kubectl', 'helm', 'flux', 'dig', 'curl', 'jq', TUI])
@@ -276,7 +276,7 @@ checklist('04-trust-stores', 'Three trust stores, and each needs the CA', [
     ('Zen\'s profile', 'Zen, a Flatpak with its own store', 'Steps 3 to 5'),
 ])
 checklist('04-prerequisites', 'In the cluster', [
-    ('Flux and ExternalDNS', 'Names resolve: podinfo.kube.internal is 10.89.0.200', 'Lesson 3'),
+    ('Flux and ExternalDNS', 'Names resolve: podinfo.kube.internal is 10.89.0.200', 'Refresher 3'),
 ], YOURS, ['openssl', '/usr/bin/trust', 'kubectl', 'helm', 'flux', 'curl', 'jq', 'Zen', TUI])
 
 # 5. SOPS
@@ -287,8 +287,8 @@ flow('05-sops', 'A Secret through SOPS', [
     ('4. Secret in the cluster', 'plain values', 'Your key edits it later: sops opens it from the keyring', D),
 ])
 checklist('05-prerequisites', 'In the cluster', [
-    ('Secret external-dns/externaldns-tsig', 'Made by hand; this lesson moves it into Git', 'Lesson 3'),
-    ('Secret cert-manager/local-ca', 'Made by hand; this lesson moves it into Git', 'Lesson 4'),
+    ('Secret external-dns/externaldns-tsig', 'Made by hand; this refresher moves it into Git', 'Refresher 3'),
+    ('Secret cert-manager/local-ca', 'Made by hand; this refresher moves it into Git', 'Refresher 4'),
     ('SOPS_AGE_KEY_CMD set', 'Reads your key from the keyring', 'dotfiles'),
 ], YOURS, ['sops', 'age', 'age-keygen', 'secret-tool', 'openssl', 'kubectl', 'flux', 'git', TUI])
 
@@ -306,9 +306,9 @@ flow('06-notifications', 'From a failure to Discord', [
     ('4. Your Discord channel', 'webhook', 'One message per failure', D),
 ])
 checklist('06-prerequisites', 'In the cluster', [
-    ('The HTTPS Gateway and infra-dev-config', 'For the Web UI\'s route', 'Lesson 4'),
-    ('DNS names for routes', 'flux.kube.internal resolves', 'Lesson 3'),
-    ('SOPS', 'For the Discord webhook URL', 'Lesson 5'),
+    ('The HTTPS Gateway and infra-dev-config', 'For the Web UI\'s route', 'Refresher 4'),
+    ('DNS names for routes', 'flux.kube.internal resolves', 'Refresher 3'),
+    ('SOPS', 'For the Discord webhook URL', 'Refresher 5'),
     ('A Discord webhook URL', 'Server Settings, Integrations, Webhooks, New Webhook', 'Discord'),
     ('Commits signed with your SSH key', 'The key also added on GitHub as a signing key', 'dotfiles'),
 ], YOURS, ['kubectl', 'helm', 'flux', 'hubble', 'git', 'curl', 'sops', TUI])
@@ -324,9 +324,9 @@ flow('07-monitoring', 'From a ServiceMonitor to a dashboard', [
     ('4. Grafana', 'PromQL', 'Dashboards on the scraped metrics', D),
 ])
 checklist('07-prerequisites', 'In the cluster', [
-    ('Cilium managed by its HelmRelease', 'Its values gain the metrics settings', 'Lesson 2'),
-    ('SOPS', 'For Grafana\'s login', 'Lesson 5'),
-    ('The Discord Alert', 'Gains the monitoring namespace', 'Lesson 6'),
+    ('Cilium managed by its HelmRelease', 'Its values gain the metrics settings', 'Refresher 2'),
+    ('SOPS', 'For Grafana\'s login', 'Refresher 5'),
+    ('The Discord Alert', 'Gains the monitoring namespace', 'Refresher 6'),
     ('About 2 GB of spare memory', 'kubectl top nodes', 'Check'),
 ], YOURS, ['kubectl', 'helm', 'flux', 'hubble', 'sops', 'openssl', 'curl', 'jq', TUI])
 
@@ -340,7 +340,7 @@ flow('08-registry', 'An image from upstream to a pod', [
 ])
 checklist('08-prerequisites', 'In the cluster', [
     ('The registry container', 'Created with the cluster, outside k3d', 'dotfiles'),
-    ('podinfo', 'The workload to point at the mirror', 'Lesson 2'),
+    ('podinfo', 'The workload to point at the mirror', 'Refresher 2'),
 ], YOURS, ['skopeo', 'curl', 'jq', 'kubectl', TUI])
 
 # 9. Image promotion
@@ -365,10 +365,10 @@ grid('09-policy-picks', 'Which tag each ImagePolicy picks', ['6.7.0', '6.7.1', '
     ('alphabetical: asc', 'String order, not versions', '6.8.0-rc.1'),
 ])
 checklist('09-prerequisites', 'In the cluster', [
-    ('Both image controllers', 'image-reflector-controller and image-automation-controller in the FluxInstance', 'Lesson 6'),
-    ('Flux syncs only signed commits', 'Secret flux-system/git-signers', 'Lesson 6'),
-    ('A deploy key with write access', 'Secret flux-system/flux-system; on GitHub, Allow write access ticked', 'Lesson 2'),
-    ('podinfo from the local registry', '6.7.0 running from the mirror, 6.7.1 already mirrored', 'Lesson 8'),
+    ('Both image controllers', 'image-reflector-controller and image-automation-controller in the FluxInstance', 'Refresher 6'),
+    ('Flux syncs only signed commits', 'Secret flux-system/git-signers', 'Refresher 6'),
+    ('A deploy key with write access', 'Secret flux-system/flux-system; on GitHub, Allow write access ticked', 'Refresher 2'),
+    ('podinfo from the local registry', '6.7.0 running from the mirror, 6.7.1 already mirrored', 'Refresher 8'),
 ], YOURS, ['skopeo', 'flux', 'kubectl', 'git', TUI])
 
 # 10. Flagger
@@ -381,9 +381,9 @@ flow('10-flagger', 'A release through Flagger', [
      ('Rolled back', 'threshold failed checks', 'Traffic back on primary', X)],
 ])
 checklist('10-prerequisites', 'In the cluster', [
-    ('The HTTPS Gateway', 'Flagger writes podinfo\'s HTTPRoute on it', 'Lesson 4'),
-    ('Prometheus, with Hubble\'s HTTP metrics', 'httpV2 with labelsContext', 'Lesson 7'),
-    ('podinfo from the mirror, with image automation', 'Each Flux commit becomes a canary', 'Lessons 8, 9'),
+    ('The HTTPS Gateway', 'Flagger writes podinfo\'s HTTPRoute on it', 'Refresher 4'),
+    ('Prometheus, with Hubble\'s HTTP metrics', 'httpV2 with labelsContext', 'Refresher 7'),
+    ('podinfo from the mirror, with image automation', 'Each Flux commit becomes a canary', 'Refreshers 8, 9'),
 ], YOURS, ['kubectl', 'helm', 'flux', 'curl', 'jq', TUI])
 
 # 11. OpenTelemetry Demo
@@ -396,7 +396,7 @@ bands('11-otel-demo', 'The shop, by layer', [
     ('Telemetry', 'Every service sends OTLP to the collector', ['otel-collector', 'jaeger', 'prometheus', 'grafana', 'opensearch'], D),
 ])
 checklist('11-prerequisites', 'In the cluster', [
-    ('Flux, the HTTPS Gateway and ExternalDNS', 'otel.kube.internal gets a name and a certificate', 'Lessons 2 to 4'),
+    ('Flux, the HTTPS Gateway and ExternalDNS', 'otel.kube.internal gets a name and a certificate', 'Refreshers 2 to 4'),
     ('About 6 GB of free memory', 'kubectl top nodes', 'Check'),
 ], YOURS, ['kubectl', 'helm', 'flux', 'hubble', 'curl', 'openssl', TUI])
 
@@ -408,8 +408,8 @@ bands('12-istio-ambient', 'What sits where', [
      ['CNI', 'kube-proxy replacement', 'NetworkPolicy', 'Gateway API', 'Hubble', 'WireGuard'], C),
 ])
 checklist('12-prerequisites', 'In the cluster', [
-    ('Lessons 0 to 11 done', 'The platform, Flux and the apps', 'Lessons 0 to 11'),
-    ('The OpenTelemetry Demo', 'The traffic to encrypt and mesh', 'Lesson 11'),
+    ('Refreshers 0 to 11 done', 'The platform, Flux and the apps', 'Refreshers 0 to 11'),
+    ('The OpenTelemetry Demo', 'The traffic to encrypt and mesh', 'Refresher 11'),
 ], YOURS, ['kubectl', 'helm', 'flux', 'cilium', 'hubble', 'istioctl', 'tcpdump', TUI])
 
 # 13. KEDA
@@ -421,7 +421,7 @@ flow('13-keda', 'Scaling on Kafka lag', [
     ('5. accounting scales', '1 to 3 replicas', 'Only KEDA goes to and from zero', D),
 ])
 checklist('13-prerequisites', 'In the cluster', [
-    ('The OpenTelemetry Demo', 'Deployments accounting and kafka in otel-demo', 'Lesson 11'),
+    ('The OpenTelemetry Demo', 'Deployments accounting and kafka in otel-demo', 'Refresher 11'),
     ('metrics-server', 'For the HPA', 'k3s'),
 ], YOURS, ['kubectl', 'helm', 'flux', TUI])
 
@@ -435,8 +435,8 @@ flow('14-karpenter', 'From a pending pod to a node, and back', [
      ('Consolidation, later', 'underused nodes', 'Cordon, drain, delete', X)],
 ])
 checklist('14-prerequisites', 'In the cluster', [
-    ('Flux and Kustomization infra-dev-config', 'The NodePool needs Karpenter\'s CRDs first', 'Lesson 4'),
-    ('The local registry', 'Karpenter\'s image is built and pushed here', 'Lesson 8'),
+    ('Flux and Kustomization infra-dev-config', 'The NodePool needs Karpenter\'s CRDs first', 'Refresher 4'),
+    ('The local registry', 'Karpenter\'s image is built and pushed here', 'Refresher 8'),
 ], YOURS, ['git', 'go', 'ko', 'kwok', 'make', 'skopeo', 'jq', 'kubectl', 'helm', 'flux', TUI])
 
 # 15. Minecraft
@@ -448,7 +448,7 @@ flow('15-minecraft', 'Playing, and profiling', [
     ('5. BCC and bpftrace on the host', 'same PID view', 'Rootful Podman: the JVM is a host process', D),
 ])
 checklist('15-prerequisites', 'In the cluster', [
-    ('Flux', 'Syncing this repo', 'Lesson 2'),
+    ('Flux', 'Syncing this repo', 'Refresher 2'),
     ('About 3 GB of spare memory', 'kubectl top nodes', 'Check'),
     ('Host port 25565 mapped', 'To node port 30000, by the k3d config', 'dotfiles'),
 ], YOURS, ['kubectl', 'helm', 'flux', 'git', TUI, 'bpftrace', 'BCC tools', 'Minecraft Java client'])
@@ -462,8 +462,8 @@ flow('16-chaos', 'One switch, then a pod kill', [
     ('5. A pod in otel-demo', 'killed', 'Jaeger and Grafana show who noticed', X),
 ])
 checklist('16-prerequisites', 'In the cluster', [
-    ('Flux', 'Syncing this repo', 'Lesson 2'),
-    ('The OpenTelemetry Demo', 'Something worth breaking', 'Lesson 11'),
+    ('Flux', 'Syncing this repo', 'Refresher 2'),
+    ('The OpenTelemetry Demo', 'Something worth breaking', 'Refresher 11'),
 ], YOURS, ['kubectl', 'helm', 'flux', 'git', TUI])
 
 # 17. Admission
@@ -483,10 +483,10 @@ grid('17-failure-policy', 'What happens to the request', ['admitted', 'unchecked
 ])
 checklist('17-prerequisites', 'In the cluster', [
     ('Kubernetes 1.36', 'Serves MutatingAdmissionPolicy at admissionregistration.k8s.io/v1', 'k3s'),
-    ('cert-manager', 'Its webhook is the one this lesson hardens', 'Lesson 4'),
-    ('Prometheus', 'Scrapes the API server\'s admission metrics', 'Lesson 7'),
-    ('The OpenTelemetry Demo', 'Namespace otel-demo opts in to the seccomp default', 'Lesson 11'),
-    ('KEDA and Chaos Mesh', 'Their webhooks are in the inventory', 'Lessons 13, 16'),
+    ('cert-manager', 'Its webhook is the one this refresher hardens', 'Refresher 4'),
+    ('Prometheus', 'Scrapes the API server\'s admission metrics', 'Refresher 7'),
+    ('The OpenTelemetry Demo', 'Namespace otel-demo opts in to the seccomp default', 'Refresher 11'),
+    ('KEDA and Chaos Mesh', 'Their webhooks are in the inventory', 'Refreshers 13, 16'),
 ], YOURS, ['kubectl', 'helm', 'flux', 'git', 'curl', 'jq', TUI])
 
 # Root README
@@ -503,5 +503,5 @@ flow('readme-bootstrap', 'What bootstrap.sh does', [
     ('3. Cilium', 'Flux\'s version and values', 'Server IP saved in ConfigMap cluster-vars', C),
     ('4. Nodes Ready', 'lb-ipam.yaml', 'The LoadBalancer pool applied', C),
     ('5. TSIG key and BIND', 'kube.internal', 'DNS for routes', C),
-    ('6. Ready for Flux', 'lesson 2', 'Everything after this is Git', D),
+    ('6. Ready for Flux', 'refresher 2', 'Everything after this is Git', D),
 ])

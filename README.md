@@ -1,12 +1,12 @@
 # kube_local
 
-How I keep current with Kubernetes and EKS while my day job runs neither. A
-local cluster built to mirror EKS wherever it can, run entirely through
-GitOps, with a written lesson for every product on it.
+A Kubernetes playground: a local cluster built to mirror EKS wherever it
+can, run entirely through GitOps, with a written refresher for every product
+on it.
 
 | | |
 | --- | --- |
-| [Lessons](docs/README.md) | 16 written, a mesh stub, 4 planned: Cilium, Flux, ExternalDNS, cert-manager, SOPS, Flux Operator, monitoring, registry, image promotion, Flagger, OpenTelemetry, Istio ambient, KEDA, Karpenter, BPF profiling, Chaos Mesh, admission |
+| [Refreshers](docs/README.md) | 17 written, a mesh stub, 4 planned: Cilium, Flux, ExternalDNS, cert-manager, SOPS, Flux Operator, monitoring, registry, image promotion, Flagger, OpenTelemetry, Istio ambient, KEDA, Karpenter, BPF profiling, Chaos Mesh, admission |
 | [Decisions](docs/adr/README.md) | What was picked, what it costs, what changes on EKS |
 | [CI](.github/workflows/validate.yaml) | Every Flux layer built offline and validated against Kubernetes and CRD schemas |
 
@@ -14,7 +14,7 @@ GitOps, with a written lesson for every product on it.
 
 ## Here and on EKS
 
-| Concern | Here | On EKS | Lesson |
+| Concern | Here | On EKS | Refresher |
 | --- | --- | --- | --- |
 | Nodes | k3d on rootful Podman; EKS-style node names, zone and instance-type labels | Managed node groups | Platform |
 | Pod network, Services | Cilium, kube-proxy replacement | VPC CNI, or Cilium | 1 |
@@ -51,7 +51,7 @@ overlays/local/               Everything that only exists because this is k3d.
   dns/coredns-custom.yaml     Pods resolve kube.internal through BIND.
 clusters/, infrastructure/,   What Flux applies, in layers.
   apps/
-docs/                         Lessons: each product, compared by hand, then installed with Flux.
+docs/                         Refreshers: each product, compared by hand, then installed with Flux.
   adr/                        Decisions behind the platform.
 .github/renovate.json5        Renovate: Flux sources and charts, actions, the Gateway API and bind9 pins.
 .github/validate.sh           Builds every Flux Kustomization offline and runs kubeconform.
@@ -204,7 +204,7 @@ recover, `kube-delete` and `kube-create`.
 ## Not emulated
 
 - Pod Identity: its agent calls an API only EKS clusters have. IRSA can be
-  done against a real AWS account (lesson 19, planned).
+  done against a real AWS account (refresher 19, planned).
 - Route53: BIND over RFC2136. LocalStack's Route53 DNS needs a paid plan.
 - EBS: `local-path` only.
 - NLB/ALB: L2 announcements.
