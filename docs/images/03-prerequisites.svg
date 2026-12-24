@@ -37,12 +37,12 @@
   <text class="title" x="44" y="91" style="font-size:17px">Flux syncing this repo and owning Cilium</text>
   <text class="desc" x="44" y="113">Every Kustomization in flux-system Ready</text>
   <rect class="chip" x="736" y="78" width="120" height="36" rx="18"/>
-  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Lesson 2</text>
+  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Refresher 2</text>
   <rect class="card" x="24" y="144" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="175" style="font-size:17px">podinfo answering through the Gateway</text>
   <text class="desc" x="44" y="197">podinfo.kube.internal on 10.89.0.200</text>
   <rect class="chip" x="736" y="162" width="120" height="36" rx="18"/>
-  <text class="ctrl c" x="796.0" y="185" style="font-size:14px">Lesson 2</text>
+  <text class="ctrl c" x="796.0" y="185" style="font-size:14px">Refresher 2</text>
   <rect class="card" x="24" y="228" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="259" style="font-size:17px">BIND answering</text>
   <text class="desc" x="44" y="281">kube.internal on 10.89.0.250</text>

@@ -41,7 +41,7 @@ of failure:
 
 A Schedule is paused when it carries the annotation
 `experiment.chaos-mesh.org/pause: "true"`; any other value runs it. That's
-the switch this lesson builds, with kustomize-controller's
+the switch this refresher builds, with kustomize-controller's
 `postBuild.substitute` setting the value.
 
 ## 2. On EKS
@@ -53,9 +53,9 @@ goes away.
 
 ## 3. Prerequisites
 
-![Prerequisites: Flux (lesson 2) and the OpenTelemetry Demo (lesson 11); kubectl, helm, flux, git, sofka or k9s](images/16-prerequisites.svg)
+![Prerequisites: Flux (refresher 2) and the OpenTelemetry Demo (refresher 11); kubectl, helm, flux, git, sofka or k9s](images/16-prerequisites.svg)
 
-From [lesson 2](02-flux.md) and [lesson 11](11-otel-demo.md); tools from [lesson 0](00-tools.md). Check the shop:
+From [refresher 2](02-flux.md) and [refresher 11](11-otel-demo.md); tools from [refresher 0](00-tools.md). Check the shop:
 
 ```bash
 kubectl --context k3d-dev get pods -n otel-demo
@@ -453,7 +453,7 @@ kubectl --context k3d-dev get events -n otel-demo --sort-by=.lastTimestamp
 sofka `T` on a Deployment; k9s `:events otel-demo`.
 
 > [!TIP]
-> A sofka extra ([lesson 0](00-tools.md)), and where its timeline earns its
+> A sofka extra ([refresher 0](00-tools.md)), and where its timeline earns its
 > keep. Open `:workloads otel-demo` before flipping the switch: `ctrl-z`
 > keeps only what's hurt right now, `T` on a Deployment says when it lost
 > pods and when it had them back, and `:bundle` on it writes the incident
@@ -753,7 +753,7 @@ schedule, and nothing else.
 - One `postBuild.substitute` value on Kustomization `chaos` pauses or runs
   every Schedule through its annotation.
 - Never apply `chaos/` by hand: unsubstituted, the switch is on.
-- [Lesson 17](17-admission.md) looks at what every write passes through
+- [Refresher 17](17-admission.md) looks at what every write passes through
   before it's stored: admission.
 
 **Further reading**

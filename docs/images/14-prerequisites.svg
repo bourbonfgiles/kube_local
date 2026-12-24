@@ -37,12 +37,12 @@
   <text class="title" x="44" y="91" style="font-size:17px">Flux and Kustomization infra-dev-config</text>
   <text class="desc" x="44" y="113">The NodePool needs Karpenter&#x27;s CRDs first</text>
   <rect class="chip" x="736" y="78" width="120" height="36" rx="18"/>
-  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Lesson 4</text>
+  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Refresher 4</text>
   <rect class="card" x="24" y="144" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="175" style="font-size:17px">The local registry</text>
   <text class="desc" x="44" y="197">Karpenter&#x27;s image is built and pushed here</text>
   <rect class="chip" x="736" y="162" width="120" height="36" rx="18"/>
-  <text class="ctrl c" x="796.0" y="185" style="font-size:14px">Lesson 8</text>
+  <text class="ctrl c" x="796.0" y="185" style="font-size:14px">Refresher 8</text>
   <text class="head" x="24" y="252">On your machine</text>
   <rect class="chip" x="24" y="270" width="49.5" height="34" rx="17"/>
   <text class="chipt c" x="48.75" y="292">git</text>

@@ -36,8 +36,8 @@
   <rect class="card" x="24" y="60" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="91" style="font-size:17px">Flux, the HTTPS Gateway and ExternalDNS</text>
   <text class="desc" x="44" y="113">otel.kube.internal gets a name and a certificate</text>
-  <rect class="chip" x="717.4" y="78" width="138.60000000000002" height="36" rx="18"/>
-  <text class="ctrl c" x="786.7" y="101" style="font-size:14px">Lessons 2 to 4</text>
+  <rect class="chip" x="693.7" y="78" width="162.3" height="36" rx="18"/>
+  <text class="ctrl c" x="774.85" y="101" style="font-size:14px">Refreshers 2 to 4</text>
   <rect class="card" x="24" y="144" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="175" style="font-size:17px">About 6 GB of free memory</text>
   <text class="desc" x="44" y="197">kubectl top nodes</text>

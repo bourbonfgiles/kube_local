@@ -40,9 +40,9 @@ JVM service.
 
 ## 3. Prerequisites
 
-![Prerequisites: Flux (lesson 2), about 3 GB of spare memory, host port 25565 mapped by dotfiles; kubectl, helm, flux, git, sofka or k9s, bpftrace, BCC tools and a Minecraft Java client](images/15-prerequisites.svg)
+![Prerequisites: Flux (refresher 2), about 3 GB of spare memory, host port 25565 mapped by dotfiles; kubectl, helm, flux, git, sofka or k9s, bpftrace, BCC tools and a Minecraft Java client](images/15-prerequisites.svg)
 
-From [lesson 2](02-flux.md) and the dotfiles k3d config; tools from [lesson 0](00-tools.md). `bpftrace` and the BCC tools in `/usr/share/bcc/tools/` are built into the os_build image. Check the memory:
+From [refresher 2](02-flux.md) and the dotfiles k3d config; tools from [refresher 0](00-tools.md). `bpftrace` and the BCC tools in `/usr/share/bcc/tools/` are built into the os_build image. Check the memory:
 
 ```bash
 kubectl --context k3d-dev top nodes
@@ -336,7 +336,7 @@ on memory:
 
 | sofka | k9s |
 | --- | --- |
-| `⏎` on the pod shows memory as a share of request and limit, with a five-minute trend; `X` says `OOMKilled`; `x` on the PVC browses its files through the server pod ([lesson 0](00-tools.md)) | The `%MEM/L` column in `:pods minecraft` |
+| `⏎` on the pod shows memory as a share of request and limit, with a five-minute trend; `X` says `OOMKilled`; `x` on the PVC browses its files through the server pod ([refresher 0](00-tools.md)) | The `%MEM/L` column in `:pods minecraft` |
 
 ## 8. Experiment
 
@@ -417,7 +417,7 @@ This is the hard part, so it comes last. All of it runs on your machine;
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Pod never logs `Done` | The first start downloads the server jar; pods have no external DNS | Check DNS from a pod; see [lesson 3](03-external-dns.md) |
+| Pod never logs `Done` | The first start downloads the server jar; pods have no external DNS | Check DNS from a pod; see [refresher 3](03-external-dns.md) |
 | OOM-killed under load, not at start | Heap plus JVM overhead is over the limit | Lower `memory` or raise `resources.limits.memory` |
 | Java frames still hex in the profile | The perf map is a snapshot: methods compiled after `jcmd` ran aren't in it | Run `jcmd 1 Compiler.perfmap` again, and copy the map again |
 | `pgrep` finds the wrong PID | It matched the wrapper process | Anchor it: `'^java .*minecraft_server'` |
@@ -446,7 +446,7 @@ This is the hard part, so it comes last. All of it runs on your machine;
   PersistentVolumeClaim, reached through a k3d-mapped NodePort.
 - The JVM is a host process: BCC and bpftrace profile it directly, with a
   perf map for Java symbols.
-- [Lesson 16](16-chaos.md) breaks the shop on purpose.
+- [Refresher 16](16-chaos.md) breaks the shop on purpose.
 
 **Further reading**
 

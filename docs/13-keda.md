@@ -42,9 +42,9 @@ TriggerAuthentication with `podIdentity`).
 
 ## 3. Prerequisites
 
-![Prerequisites: the OpenTelemetry Demo (lesson 11) and metrics-server from k3s; kubectl, helm, flux, sofka or k9s](images/13-prerequisites.svg)
+![Prerequisites: the OpenTelemetry Demo (refresher 11) and metrics-server from k3s; kubectl, helm, flux, sofka or k9s](images/13-prerequisites.svg)
 
-From [lesson 11](11-otel-demo.md) and k3s; tools from [lesson 0](00-tools.md). Check them:
+From [refresher 11](11-otel-demo.md) and k3s; tools from [refresher 0](00-tools.md). Check them:
 
 ```bash
 kubectl --context k3d-dev get deploy accounting kafka -n otel-demo
@@ -308,7 +308,7 @@ Expected: ScaledObject `accounting` `READY True`, and an HPA
 `keda-hpa-accounting` that KEDA created from it.
 
 sofka / k9s: `:scaledobjects otel-demo`, then `:hpa otel-demo`. sofka
-extra ([lesson 0](00-tools.md)): `X` on the ScaledObject if it isn't ready.
+extra ([refresher 0](00-tools.md)): `X` on the ScaledObject if it isn't ready.
 
 ## 7. Experiment
 
@@ -343,7 +343,7 @@ with the load up, then its revert. Try any you like.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Replicas flap between two values | helm-controller's drift detection and KEDA both set replicas | Ignore `/spec/replicas` for Deployments in the HelmRelease's `spec.driftDetection` ([lesson 10](10-flagger.md) step 5.5) |
+| Replicas flap between two values | helm-controller's drift detection and KEDA both set replicas | Ignore `/spec/replicas` for Deployments in the HelmRelease's `spec.driftDetection` ([refresher 10](10-flagger.md) step 5.5) |
 | Two HPAs fight over `accounting` | An HPA of your own for the same Deployment | Delete it; KEDA owns the HPA |
 | More replicas, lag no lower | Consumers beyond the partition count get no partition | Keep `maxReplicaCount` at or below the partition count |
 | ScaledObject not ready, nothing scales | Wrong `bootstrapServers` or `consumerGroup`; it doesn't fail loudly | sofka's `X` on the ScaledObject shows its Ready message; the reason is in keda-operator's logs |
@@ -355,7 +355,7 @@ with the load up, then its revert. Try any you like.
    KEDA turned lag into them.
 2. Add a second trigger, `cron`, holding 2 replicas during "business hours".
    KEDA takes the maximum of all triggers.
-3. Watch `accounting` scale while Chaos Mesh ([lesson 16](16-chaos.md))
+3. Watch `accounting` scale while Chaos Mesh ([refresher 16](16-chaos.md))
    kills its pods.
 4. Harder: the same scaling from a `prometheus` trigger on the demo's own
    Kafka metrics instead of the `kafka` scaler, and compare how quickly each
@@ -367,7 +367,7 @@ with the load up, then its revert. Try any you like.
 - The `kafka` scaler scales on consumer-group lag; partitions cap useful
   replicas.
 - Only KEDA scales to and from zero.
-- [Lesson 14](14-karpenter.md) adds nodes when pods don't fit.
+- [Refresher 14](14-karpenter.md) adds nodes when pods don't fit.
 
 **Further reading**
 

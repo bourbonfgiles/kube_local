@@ -119,23 +119,23 @@ sidecar's version.
   `webhook.securePort`.
 - **IRSA is a mutating webhook.** The EKS Pod Identity Webhook, run by AWS,
   adds `AWS_ROLE_ARN`, `AWS_WEB_IDENTITY_TOKEN_FILE` and a projected token
-  to pods whose ServiceAccount has `eks.amazonaws.com/role-arn`. Lesson 19
+  to pods whose ServiceAccount has `eks.amazonaws.com/role-arn`. Refresher 19
   (planned) builds the same locally.
 - **Opt-in by label is the norm.** The AWS Load Balancer Controller's pod
   webhook only covers namespaces labelled
   `elbv2.k8s.aws/pod-readiness-gate-inject: enabled`, the same pattern as
-  this lesson's binding.
+  this refresher's binding.
 - **`MutatingAdmissionPolicy`** works on any EKS version that serves it at
   `admissionregistration.k8s.io/v1`. Check with the first command in
   [Prerequisites](#3-prerequisites).
 
 ## 3. Prerequisites
 
-![Prerequisites: Kubernetes 1.36 serving MutatingAdmissionPolicy (k3s); cert-manager, whose webhook this lesson hardens (lesson 4); Prometheus scraping the API server (lesson 7); the OpenTelemetry Demo, whose namespace opts in (lesson 11); KEDA and Chaos Mesh, whose webhooks are in the inventory (lessons 13, 16); kubectl, helm, flux, git, curl, jq, sofka or k9s](images/17-prerequisites.svg)
+![Prerequisites: Kubernetes 1.36 serving MutatingAdmissionPolicy (k3s); cert-manager, whose webhook this refresher hardens (refresher 4); Prometheus scraping the API server (refresher 7); the OpenTelemetry Demo, whose namespace opts in (refresher 11); KEDA and Chaos Mesh, whose webhooks are in the inventory (refreshers 13, 16); kubectl, helm, flux, git, curl, jq, sofka or k9s](images/17-prerequisites.svg)
 
-From [lesson 4](04-cert-manager.md), [lesson 7](07-monitoring.md),
-[lesson 11](11-otel-demo.md), [lesson 13](13-keda.md) and
-[lesson 16](16-chaos.md); tools from [lesson 0](00-tools.md). Check them:
+From [refresher 4](04-cert-manager.md), [refresher 7](07-monitoring.md),
+[refresher 11](11-otel-demo.md), [refresher 13](13-keda.md) and
+[refresher 16](16-chaos.md); tools from [refresher 0](00-tools.md). Check them:
 
 ```bash
 kubectl --context k3d-dev api-resources --api-group=admissionregistration.k8s.io
@@ -245,7 +245,7 @@ sofka / k9s: `:mutatingwebhookconfigurations`, `:validatingwebhookconfigurations
 
 **Problem:** no pod in the shop sets a seccomp profile, so every container
 runs `Unconfined`: any syscall the kernel offers. Pod Security's `restricted`
-level, which lesson 18 (planned) enforces, requires one.
+level, which refresher 18 (planned) enforces, requires one.
 
 **Change:** a `MutatingAdmissionPolicy` that sets the pod's
 `securityContext.seccompProfile.type: RuntimeDefault` when the pod has none,
@@ -428,7 +428,7 @@ that went in unchecked. The API server counts every case.
 
 **Change:** a PrometheusRule with four alerts on the API server's admission
 metrics. PrometheusRule is a CRD from `prometheus-operator-crds`, so it goes
-in `infra-dev-config` ([lesson 4](04-cert-manager.md) step 5.3).
+in `infra-dev-config` ([refresher 4](04-cert-manager.md) step 5.3).
 
 ```bash
 mkdir -p infrastructure/dev-config/admission
@@ -696,7 +696,7 @@ kubectl --context k3d-dev -n cert-manager get deploy cert-manager-webhook -w
 
 Expected: `0/0`.
 
-**Change:** [lesson 4](04-cert-manager.md)'s throwaway Certificate, in
+**Change:** [refresher 4](04-cert-manager.md)'s throwaway Certificate, in
 `infra-dev-config`.
 
 **Write `infrastructure/dev-config/cert-manager/test-certificate.yaml`**
@@ -906,7 +906,7 @@ once.
    a binding whose `validationActions: [Warn]` warns instead of rejecting.
    The shop's dry-run pod passes quietly, because 5.2 gave it the profile
    first; one in `default` prints `Warning: Validation failed for
-   ValidatingAdmissionPolicy`. Lesson 18 (planned) turns this into
+   ValidatingAdmissionPolicy`. Refresher 18 (planned) turns this into
    enforcement.
 
 ## 11. Coming from Argo CD
@@ -930,7 +930,7 @@ once.
   two replicas with a PDB.
 - The API server's admission metrics show unreachable, failing-open and slow
   webhooks, and failing policies.
-- Lesson 18 ([planned](README.md#planned-lessons)) enforces Pod Security
+- Refresher 18 ([planned](README.md#planned-refreshers)) enforces Pod Security
   `restricted`, which needs the profile set here.
 
 **Further reading**

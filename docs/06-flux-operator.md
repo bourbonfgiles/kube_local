@@ -27,7 +27,7 @@ is intended: each can repair the other.
 
 ### Flux Operator
 
-Lesson 2 installed Flux with `flux bootstrap`: the CLI wrote
+Refresher 2 installed Flux with `flux bootstrap`: the CLI wrote
 `gotk-components.yaml` and `gotk-sync.yaml` into Git, and upgrading means
 running it again. **Flux Operator** replaces that: a controller installed
 once, which installs, upgrades and repairs the Flux controllers to match a
@@ -51,7 +51,7 @@ every Flux object, its dependencies, events and history.
 
 | Setting in `web.config` | Who gets in | What they can do |
 | --- | --- | --- |
-| None (this lesson) | Anyone who reaches the page | Read every Flux object, events and logs. Secrets and ConfigMaps hidden |
+| None (this refresher) | Anyone who reaches the page | Read every Flux object, events and logs. Secrets and ConfigMaps hidden |
 | `authentication.type: Anonymous` with a group | Anyone, as that one identity | Whatever RBAC grants the group: `flux-web-user` reads everything, Secrets included; `flux-web-admin` adds reconcile, suspend, resume and restarts |
 | `authentication.type: OAuth2` (OIDC) | Each person through your identity provider | RBAC per user or group from the IdP |
 
@@ -61,7 +61,7 @@ choice: read-only, and only your machine can reach the Gateway.
 ### Alerts to Discord
 
 The UI shows a failure when you look. **notification-controller**, part of
-Flux since lesson 2, tells you without looking: every Flux controller sends
+Flux since refresher 2, tells you without looking: every Flux controller sends
 it events, and it forwards the ones an Alert selects.
 
 | Kind | Says |
@@ -73,7 +73,7 @@ it events, and it forwards the ones an Alert selects.
 ![Controller events go to notification-controller, Alert discord keeps the errors, Provider discord sends them with the webhook from SOPS, to your Discord channel](images/06-notifications.svg)
 
 The webhook URL is a credential: anyone who has it can post to the channel.
-It goes in Git through SOPS ([lesson 5](05-sops.md)), like the TSIG key.
+It goes in Git through SOPS ([refresher 5](05-sops.md)), like the TSIG key.
 
 ### Only signed commits
 
@@ -108,9 +108,9 @@ here: it's how Flux is increasingly installed in production. What differs:
 
 ## 3. Prerequisites
 
-![Prerequisites: the HTTPS Gateway and infra-dev-config (lesson 4), DNS names (lesson 3), SOPS (lesson 5), a Discord webhook URL, commits signed with your SSH key (dotfiles); kubectl, helm, flux, hubble, git, curl, sops, sofka or k9s](images/06-prerequisites.svg)
+![Prerequisites: the HTTPS Gateway and infra-dev-config (refresher 4), DNS names (refresher 3), SOPS (refresher 5), a Discord webhook URL, commits signed with your SSH key (dotfiles); kubectl, helm, flux, hubble, git, curl, sops, sofka or k9s](images/06-prerequisites.svg)
 
-From [lesson 3](03-external-dns.md), [lesson 4](04-cert-manager.md) and [lesson 5](05-sops.md); tools from [lesson 0](00-tools.md). Check the version Flux runs now. The FluxInstance pins the same minor, so the hand-over isn't also an upgrade:
+From [refresher 3](03-external-dns.md), [refresher 4](04-cert-manager.md) and [refresher 5](05-sops.md); tools from [refresher 0](00-tools.md). Check the version Flux runs now. The FluxInstance pins the same minor, so the hand-over isn't also an upgrade:
 
 ```bash
 flux --context k3d-dev version
@@ -336,7 +336,7 @@ sofka / k9s: `:helmreleases flux-system`
 ### 5.2 Hand Flux to the operator
 
 **Change:** a FluxInstance saying, as fields, what `flux bootstrap` said in
-lesson 2: the same components, repo, branch, path and deploy key Secret, and
+refresher 2: the same components, repo, branch, path and deploy key Secret, and
 the version Flux runs now. Its kind comes from the chart, so it goes in
 `infra-dev-config`; it's not in base because the sync path is this
 cluster's.
@@ -379,7 +379,7 @@ spec:
     interval: 1m
 ```
 
-| Field | Was, in lesson 2 |
+| Field | Was, in refresher 2 |
 | --- | --- |
 | `spec.components` | The four defaults plus `--components-extra` |
 | `spec.cluster.networkPolicy: true` | The three NetworkPolicies bootstrap created |
@@ -678,7 +678,7 @@ you like.
 | `eventSeverity: info` | `infrastructure/dev-config/flux/notifications.yaml` | Every reconcile that changes something posts too: upgrades, applies, new artifacts. Useful for a deploy log, noisy as an alarm |
 | `suspend: true` on the Alert | `infrastructure/dev-config/flux/notifications.yaml` | Silence while breaking things on purpose. Events during it are dropped, not queued |
 | Delete `gateway-policy.yaml` | `infrastructure/base/flux-operator/gateway-policy.yaml` | The UI hangs, then `503`. `hubble observe --namespace flux-system --verdict DROPPED` shows `ingress` → `flux-operator` dropped. Put it back |
-| Remove `image-automation-controller` from `components` | `infrastructure/dev-config/flux/instance.yaml` | The operator deletes that Deployment within a reconcile. Put it back before lesson 9 |
+| Remove `image-automation-controller` from `components` | `infrastructure/dev-config/flux/instance.yaml` | The operator deletes that Deployment within a reconcile. Put it back before refresher 9 |
 | An unsigned commit straight to `master`: `git commit --no-gpg-sign --allow-empty -m unsigned`, then `git push`. Only if `master`'s branch rules allow direct pushes | None | GitRepository `flux-system` goes not Ready with `SourceVerified` `False`, Discord gets the error, and every Kustomization stays on the last verified commit. Recover with a signed one: `git commit --allow-empty -m signed`, then `git push` |
 | `web.config` with `authentication.type: Anonymous`, `anonymous.groups: [flux-web-admins]`, plus a ClusterRoleBinding of `flux-web-admins` to `flux-web-admin` | `infrastructure/dev/flux-operator/values.yaml`, a new file beside it | Reconcile, suspend and resume buttons appear for everyone who reaches the page. Bound to `flux-web-user` instead, it can read Secrets, which the default can't |
 
@@ -690,9 +690,9 @@ you like.
 | Flux's controllers disappear after 5.3 | The bootstrap files were removed before the operator owned the controllers | The `flux trace` gate in 5.2 |
 | Controllers roll back to an older version | `distribution.version` is older than what runs: a downgrade | Match the running minor first; upgrade as its own commit |
 | helm-controller is broken, so it can't fix the operator | The loop: helm-controller installs the operator, the operator runs helm-controller | Upgrade the operator with the **Example only** `helm` command in section 4; the HelmRelease adopts the release again afterwards |
-| A failure posts nothing | Its namespace isn't in the Alert's `eventSources`: `*` doesn't cross namespaces | Each later lesson adds its namespaces; podinfo's lines go in lesson 10 |
+| A failure posts nothing | Its namespace isn't in the Alert's `eventSources`: `*` doesn't cross namespaces | Each later refresher adds its namespaces; podinfo's lines go in refresher 10 |
 | Something is stuck but nothing posts | Errors only: a `dependsOn` that's never met isn't a failure | Check the UI or `flux --context k3d-dev get all -A --status-selector ready=false` |
-| Silence, and Flux is down | If Flux or notification-controller is down, nothing posts | Watch Flux from outside it: [lesson 7](07-monitoring.md)'s Alertmanager can |
+| Silence, and Flux is down | If Flux or notification-controller is down, nothing posts | Watch Flux from outside it: [refresher 7](07-monitoring.md)'s Alertmanager can |
 | GitRepository `flux-system` not Ready, `SourceVerified` `False` | HEAD is unsigned, or signed by a key not in `git-signers`: another machine's, or a new GitHub key | Push a commit signed by a listed key. For a new key, add it to `git-signers.yaml` and merge that from a PR, so GitHub signs it |
 | On a new cluster, GitRepository `flux-system` never becomes Ready | The FluxInstance asks for `git-signers`, which only Flux itself would apply | Apply the Secret by hand before the FluxInstance (below) |
 
@@ -757,7 +757,7 @@ commit.
 - A Provider and an Alert post every Flux error to Discord, per namespace.
 - GitRepository `flux-system` fetches only commits signed by GitHub's merge
   key or yours, listed in Secret `git-signers`.
-- [Lesson 7](07-monitoring.md) adds Prometheus and Grafana.
+- [Refresher 7](07-monitoring.md) adds Prometheus and Grafana.
 
 **Further reading**
 

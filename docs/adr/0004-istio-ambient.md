@@ -1,12 +1,12 @@
 # 0004. Istio ambient beside Cilium; the edge stays on Cilium
 
-**Status**: Proposed. Lesson 12 is a stub.
+**Status**: Proposed. Refresher 12 is a stub.
 
 ## Context
 
-Lesson 4's HTTPS stops at the Gateway; traffic between pods is plain. From
-lesson 11 the cluster runs a 20-service shop, and later lessons add more.
-The options and what each touches are in [lesson 12](../12-istio-ambient.md).
+Refresher 4's HTTPS stops at the Gateway; traffic between pods is plain. From
+refresher 11 the cluster runs a 20-service shop, and later refreshers add more.
+The options and what each touches are in [refresher 12](../12-istio-ambient.md).
 
 ## Decision
 
@@ -19,9 +19,9 @@ The options and what each touches are in [lesson 12](../12-istio-ambient.md).
 
 - Istio is what EKS shops mean by a mesh, and ambient is how new installs run
   it: no sidecar per pod, no restarts to inject.
-- Keeping the edge leaves lessons 1 to 11 true, including cert-manager,
+- Keeping the edge leaves refreshers 1 to 11 true, including cert-manager,
   ExternalDNS and Flagger on the Gateway.
-- Opt-in namespaces keep BPF work (lesson 15) out of the mesh, so the book's
+- Opt-in namespaces keep BPF work (refresher 15) out of the mesh, so the book's
   tools see the app's own connections.
 
 ## Not chosen

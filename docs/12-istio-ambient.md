@@ -1,7 +1,7 @@
 # 12. Istio ambient, beside Cilium (stub)
 
 > [!NOTE]
-> A stub. The choice is made (below); the lesson still needs writing in the
+> A stub. The choice is made (below); the refresher still needs writing in the
 > usual layout: by hand for comparison, configure, deploy, verify,
 > experiment, exercises. The options stay as the reasoning behind it.
 
@@ -18,7 +18,7 @@ it's wanted, and WireGuard encrypting what isn't meshed.
 
 **Encryption and identity are different problems, solved by different layers.**
 
-**Why:** [lesson 4](04-cert-manager.md)'s HTTPS stops at the Gateway. From
+**Why:** [refresher 4](04-cert-manager.md)'s HTTPS stops at the Gateway. From
 there to the Service, and between every pod, traffic is plain HTTP over
 VXLAN on `k3d0`.
 
@@ -47,7 +47,7 @@ The choice is what sits beside it or on top.
 | Option | What it adds | Pros | Cons |
 | --- | --- | --- | --- |
 | **A. Cilium WireGuard** | `encryption.type: wireguard` | Values change only; kernel datapath, near-zero cost; no certificates; covers every pod, meshed or not | No identity; traffic between pods on the same node isn't encrypted (it never leaves the node); L7 untouched |
-| **B. Cilium IPsec** | `encryption.type: ipsec` and a key Secret | Same coverage as A; the usual answer when FIPS-approved ciphers are required | A key to create and rotate (SOPS, lesson 5); more overhead and more to go wrong than WireGuard |
+| **B. Cilium IPsec** | `encryption.type: ipsec` and a key Secret | Same coverage as A; the usual answer when FIPS-approved ciphers are required | A key to create and rotate (SOPS, refresher 5); more overhead and more to go wrong than WireGuard |
 | **C. A + Cilium mutual auth** | SPIRE in the cluster, `authentication.mode: required` on policies | Workload identity without a mesh; stays one vendor | Beta; authenticates but doesn't encrypt on its own, so it leans on A; small community compared with Istio |
 | **D. A + Cilium service mesh** | Per-node Envoy for L7, Gateway API GAMMA routes on Services | No new control plane; L7 traffic splitting and policy through kinds already in use; Hubble keeps L7 visibility | No mTLS identity beyond C; thinner on retries and timeouts than Istio; less common on EKS |
 | **E. Istio ambient** | ztunnel per node (L4 mTLS), waypoint proxies where L7 is wanted | Real SPIFFE mTLS per ServiceAccount; AuthorizationPolicy on identity and path; retries, timeouts, fault injection; no sidecars; what most EKS shops mean by "mesh" | A second control plane; Cilium values to make room for it (below); Hubble goes blind at L7 for meshed traffic; more memory |
@@ -78,10 +78,10 @@ Combinations worth naming:
 | Question | Choice |
 | --- | --- |
 | Mesh | **E, Istio ambient**: what EKS shops mean by a mesh, no sidecars |
-| Encryption for the rest | **A, Cilium WireGuard**, as a section of this lesson |
+| Encryption for the rest | **A, Cilium WireGuard**, as a section of this refresher |
 | Who owns the edge | The Cilium Gateway stays. Entry services (`frontend-proxy`) are `PERMISSIVE`, everything behind them `STRICT`. Moving the edge to Istio's Gateway is an exercise |
-| What gets meshed | Namespaces opt in with the label `istio.io/dataplane-mode: ambient`. Keep the namespace used for BPF work (lesson 15) out, so the book's tools see one connection, not two |
-| Why it's here | After the OTel Demo (lesson 11), so KEDA, chaos and the platform lesson run on a meshed estate |
+| What gets meshed | Namespaces opt in with the label `istio.io/dataplane-mode: ambient`. Keep the namespace used for BPF work (refresher 15) out, so the book's tools see one connection, not two |
+| Why it's here | After the OTel Demo (refresher 11), so KEDA, chaos and the platform refresher run on a meshed estate |
 
 The reasoning is in [ADR 0004: Istio ambient beside Cilium](adr/0004-istio-ambient.md).
 
@@ -99,9 +99,9 @@ The reasoning is in [ADR 0004: Istio ambient beside Cilium](adr/0004-istio-ambie
 
 ## 3. Prerequisites
 
-![Prerequisites: lessons 0 to 11 done, the OpenTelemetry Demo as traffic to mesh; kubectl, helm, flux, cilium, hubble, istioctl, tcpdump, sofka or k9s](images/12-prerequisites.svg)
+![Prerequisites: refreshers 0 to 11 done, the OpenTelemetry Demo as traffic to mesh; kubectl, helm, flux, cilium, hubble, istioctl, tcpdump, sofka or k9s](images/12-prerequisites.svg)
 
-The shop is from [lesson 11](11-otel-demo.md). For option E `istioctl`, for G `linkerd`; `tcpdump` is in the base image. Check the shop:
+The shop is from [refresher 11](11-otel-demo.md). For option E `istioctl`, for G `linkerd`; `tcpdump` is in the base image. Check the shop:
 
 ```bash
 kubectl --context k3d-dev get pods -n otel-demo
@@ -116,21 +116,21 @@ Expected: every pod Running.
 | Cilium values (`infrastructure/base/cilium/values.yaml`) | `encryption.*` | `authentication.mutual.*` | `envoy.*`, GAMMA | `socketLB.hostNamespaceOnly: true`, `cni.exclusive: false` | `cni.exclusive: false` |
 | Rebuild (`kube-delete` / `kube-create`) | No. Every Cilium agent restarts: a short traffic drop | No | No | No | No |
 | New charts | None | SPIRE (Cilium's chart) | None | `base`, `istiod`, `istio-cni`, `ztunnel` | Istio or Linkerd charts |
-| Hubble L7 and `httpV2` metrics (lessons 7, 10) | Kept | Kept | Kept | Lost for meshed traffic | Lost for meshed traffic |
-| Flagger (lesson 10) | Unchanged | Unchanged | Unchanged | Move to Istio's metrics, or keep canaries on Gateway traffic | Same as E |
-| OTel Demo (lesson 11) as the test estate | Yes | Yes | Yes | Yes: mesh one namespace first | Yes |
+| Hubble L7 and `httpV2` metrics (refreshers 7, 10) | Kept | Kept | Kept | Lost for meshed traffic | Lost for meshed traffic |
+| Flagger (refresher 10) | Unchanged | Unchanged | Unchanged | Move to Istio's metrics, or keep canaries on Gateway traffic | Same as E |
+| OTel Demo (refresher 11) as the test estate | Yes | Yes | Yes | Yes: mesh one namespace first | Yes |
 | Memory | None | SPIRE server and agents | Envoy per node | ztunnel per node, istiod, waypoints | A proxy per pod |
 
 > [!WARNING]
 > Wrong Cilium values take the network down, and Flux with it. The recovery
-> is the one in [lesson 2](02-flux.md) step 6.2: suspend
+> is the one in [refresher 2](02-flux.md) step 6.2: suspend
 > the HelmRelease, fix the values in Git, rerun `bootstrap.sh`, push,
 > resume. `bootstrap.sh` installs the values in your clone, so Git comes
 > first.
 
 ## 7. Verify
 
-The lesson, once written, proves the change the same way whatever it is:
+The refresher, once written, proves the change the same way whatever it is:
 
 | Check | Shows |
 | --- | --- |
@@ -143,7 +143,7 @@ The lesson, once written, proves the change the same way whatever it is:
 - Encryption and workload identity are separate problems.
 - The choice: Istio ambient for identity and L7, Cilium WireGuard for the
   rest, the Cilium Gateway kept at the edge.
-- [Lesson 13](13-keda.md) scales the shop's Kafka consumer with KEDA.
+- [Refresher 13](13-keda.md) scales the shop's Kafka consumer with KEDA.
 
 **Further reading**
 

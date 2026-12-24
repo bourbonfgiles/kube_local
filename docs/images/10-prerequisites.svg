@@ -37,17 +37,17 @@
   <text class="title" x="44" y="91" style="font-size:17px">The HTTPS Gateway</text>
   <text class="desc" x="44" y="113">Flagger writes podinfo&#x27;s HTTPRoute on it</text>
   <rect class="chip" x="736" y="78" width="120" height="36" rx="18"/>
-  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Lesson 4</text>
+  <text class="ctrl c" x="796.0" y="101" style="font-size:14px">Refresher 4</text>
   <rect class="card" x="24" y="144" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="175" style="font-size:17px">Prometheus, with Hubble&#x27;s HTTP metrics</text>
   <text class="desc" x="44" y="197">httpV2 with labelsContext</text>
   <rect class="chip" x="736" y="162" width="120" height="36" rx="18"/>
-  <text class="ctrl c" x="796.0" y="185" style="font-size:14px">Lesson 7</text>
+  <text class="ctrl c" x="796.0" y="185" style="font-size:14px">Refresher 7</text>
   <rect class="card" x="24" y="228" width="852" height="72" rx="10"/>
   <text class="title" x="44" y="259" style="font-size:17px">podinfo from the mirror, with image automation</text>
   <text class="desc" x="44" y="281">Each Flux commit becomes a canary</text>
-  <rect class="chip" x="733.2" y="246" width="122.80000000000001" height="36" rx="18"/>
-  <text class="ctrl c" x="794.6" y="269" style="font-size:14px">Lessons 8, 9</text>
+  <rect class="chip" x="709.5" y="246" width="146.5" height="36" rx="18"/>
+  <text class="ctrl c" x="782.75" y="269" style="font-size:14px">Refreshers 8, 9</text>
   <text class="head" x="24" y="336">On your machine</text>
   <rect class="chip" x="24" y="354" width="83.5" height="34" rx="17"/>
   <text class="chipt c" x="65.75" y="376">kubectl</text>

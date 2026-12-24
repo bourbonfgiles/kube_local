@@ -70,9 +70,9 @@ cert-manager and terminate TLS on the load balancer with ACM.
 
 ## 3. Prerequisites
 
-![Prerequisites: Flux and ExternalDNS with names resolving (lesson 3); openssl, /usr/bin/trust, kubectl, helm, flux, curl, jq, Zen, sofka or k9s](images/04-prerequisites.svg)
+![Prerequisites: Flux and ExternalDNS with names resolving (refresher 3); openssl, /usr/bin/trust, kubectl, helm, flux, curl, jq, Zen, sofka or k9s](images/04-prerequisites.svg)
 
-From [lesson 3](03-external-dns.md); tools from [lesson 0](00-tools.md). Check names resolve:
+From [refresher 3](03-external-dns.md); tools from [refresher 0](00-tools.md). Check names resolve:
 
 ```bash
 dig +short podinfo.kube.internal
@@ -107,7 +107,7 @@ X509v3 Name Constraints: critical
       IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0
 ```
 
-[Lesson 5](05-sops.md) encrypts the key into Git and deletes this copy.
+[Refresher 5](05-sops.md) encrypts the key into Git and deletes this copy.
 
 ### Trust the CA, once per machine
 
@@ -163,7 +163,7 @@ That ordering, chart before issuer, is what Flux needs a separate layer for.
 | OCIRepository | `cert-manager` | `infrastructure/base/cert-manager/source.yaml` |
 | HelmRelease | `cert-manager` | `infrastructure/base/cert-manager/release.yaml` |
 | ConfigMap | `cert-manager-values-base` | `infrastructure/base/cert-manager/values.yaml` |
-| Secret | `local-ca` | By hand; [lesson 5](05-sops.md) puts it in Git encrypted |
+| Secret | `local-ca` | By hand; [refresher 5](05-sops.md) puts it in Git encrypted |
 | Kustomization | `infra-dev-config` | `clusters/dev/infrastructure.yaml` |
 | Variable `CLUSTER_ISSUER` | on `infra-base` | `clusters/dev/infrastructure.yaml` |
 | ClusterIssuer | `local-ca` | `infrastructure/dev-config/cert-manager/cluster-issuer.yaml` |
@@ -265,7 +265,7 @@ kubectl --context k3d-dev get helmreleases -n cert-manager -w
 ### 5.2 The CA Secret
 
 **Problem:** the CA key can't go in Git in plain text until
-[lesson 5](05-sops.md) encrypts it.
+[refresher 5](05-sops.md) encrypts it.
 
 **Change:** a TLS Secret from the CA, by hand, in the namespace Git just
 made.
@@ -501,7 +501,7 @@ spec:
 everything with a `301` to HTTPS. A route without `sectionName` attaches to
 both listeners, and its exact hostname beats the redirect's wildcard on
 `http`. So every app route pins `sectionName: https`, here and in every
-later lesson.
+later refresher.
 
 **Write `infrastructure/base/gateway/redirect.yaml`**
 ```yaml
@@ -687,7 +687,7 @@ behind, so that one is deleted by hand.
   trusted once per machine in three stores.
 - `infra-dev-config` holds objects whose CRDs come from a chart.
 - Every app HTTPRoute pins `sectionName: https`; plain HTTP redirects.
-- [Lesson 5](05-sops.md) moves the two hand-made Secrets into Git,
+- [Refresher 5](05-sops.md) moves the two hand-made Secrets into Git,
   encrypted.
 
 **Further reading**

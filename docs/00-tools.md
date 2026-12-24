@@ -2,12 +2,12 @@
 
 ## What we're building
 
-One way to look at anything in these lessons from three tools, and a habit
+One way to look at anything in these refreshers from three tools, and a habit
 for working out **why** something is broken before reading its YAML.
 
 **Every check is a kubectl command first; sofka and k9s show the same objects, live.**
 
-**Why:** every later lesson checks its work with these tools. Each check is
+**Why:** every later refresher checks its work with these tools. Each check is
 the `kubectl` command, then one `sofka / k9s:` line with the keys, so they
 need to be familiar first.
 
@@ -88,7 +88,7 @@ sofka's Flux actions are built in, so the plugins aren't needed.
 
 ## 5. Side by side
 
-| Do, on lesson 2's podinfo | kubectl | sofka | k9s |
+| Do, on refresher 2's podinfo | kubectl | sofka | k9s |
 | --- | --- | --- | --- |
 | List | `kubectl --context k3d-dev get pods -n podinfo` | `:pods podinfo` | `:pods podinfo` |
 | All namespaces | `-A` | `0` | `0` |
@@ -374,7 +374,7 @@ it. That's for work clusters; nothing here runs Argo CD.
 - `kubectl` for anything scripted or quoted; sofka to browse and diagnose;
   k9s where sofka isn't installed.
 - The diagnosis loop: `ctrl-z`, `X`, `T`, `:diff`, `:gitops`.
-- [Lesson 1](01-cilium.md) uses these on Cilium and the first Gateway.
+- [Refresher 1](01-cilium.md) uses these on Cilium and the first Gateway.
 
 **Further reading**
 

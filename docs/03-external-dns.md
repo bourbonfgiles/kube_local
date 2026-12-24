@@ -13,7 +13,7 @@ no DNS edits by hand.
 
 **Put a hostname on a route, and the DNS record follows.**
 
-**Why:** every later lesson exposes a UI or app at `<name>.kube.internal`.
+**Why:** every later refresher exposes a UI or app at `<name>.kube.internal`.
 ExternalDNS creates those records from the routes themselves, the same way it
 manages Route53 on EKS.
 
@@ -45,7 +45,7 @@ instead of a TSIG key, so there's no Secret in the cluster at all.
 Only one file differs between the two clusters. `release.yaml` reads two
 ConfigMaps, and the second one's name ends in `${CLUSTER_NAME}`, which
 kustomize-controller fills in from the cluster's own
-`clusters/<name>/infrastructure.yaml` ([lesson
+`clusters/<name>/infrastructure.yaml` ([refresher
 2](02-flux.md#cluster-variables)):
 
 | File | Here (`dev`) | On EKS (`eks`) |
@@ -89,9 +89,9 @@ or the TXT records that mark which ones it created, so it never deletes any.
 
 ## 3. Prerequisites
 
-![Prerequisites: Flux owning Cilium and podinfo through the Gateway (lesson 2), BIND answering (bootstrap.sh), your machine asking BIND (os_build); kubectl, helm, flux, dig, curl, jq, sofka or k9s](images/03-prerequisites.svg)
+![Prerequisites: Flux owning Cilium and podinfo through the Gateway (refresher 2), BIND answering (bootstrap.sh), your machine asking BIND (os_build); kubectl, helm, flux, dig, curl, jq, sofka or k9s](images/03-prerequisites.svg)
 
-From [lesson 2](02-flux.md), `bootstrap.sh` and the os_build image; tools from [lesson 0](00-tools.md). Check them:
+From [refresher 2](02-flux.md), `bootstrap.sh` and the os_build image; tools from [refresher 0](00-tools.md). Check them:
 
 ```bash
 kubectl --context k3d-dev get kustomizations -n flux-system
@@ -127,7 +127,7 @@ key.
 | Kind | Name | File |
 | --- | --- | --- |
 | Namespace | `external-dns` | `infrastructure/base/external-dns/namespace.yaml` |
-| Secret | `externaldns-tsig` | By hand; [lesson 5](05-sops.md) puts it in Git encrypted |
+| Secret | `externaldns-tsig` | By hand; [refresher 5](05-sops.md) puts it in Git encrypted |
 | HelmRepository | `external-dns` | `infrastructure/base/external-dns/source.yaml` |
 | HelmRelease | `external-dns` | `infrastructure/base/external-dns/release.yaml` |
 | ConfigMap | `external-dns-values-base` | `infrastructure/base/external-dns/values.yaml` |
@@ -166,7 +166,7 @@ sofka / k9s: `:namespaces`
 ### 5.2 The TSIG Secret
 
 **Problem:** ExternalDNS needs the same key BIND has, and a Secret can't go
-in Git in plain text until [lesson 5](05-sops.md) encrypts it.
+in Git in plain text until [refresher 5](05-sops.md) encrypts it.
 
 **Change:** copy the key from BIND's namespace by hand.
 
@@ -291,7 +291,7 @@ data:
 | `--rfc2136-axfr` | Lists the zone, so `sync` can delete records |
 | `env` `EXTERNAL_DNS_RFC2136_TSIG_SECRET` | The key from 5.2, kept out of the ConfigMap |
 
-Kustomization `infra-dev`, from lesson 2, applies `infrastructure/dev/`
+Kustomization `infra-dev`, from refresher 2, applies `infrastructure/dev/`
 after `infra-base`, so the namespace and HelmRelease exist before the dev
 ConfigMap lands.
 
@@ -356,7 +356,7 @@ Each row is one commit, then its revert. Try any you like.
 | `dig @10.89.0.250` works but `curl` doesn't | The host side: names resolve only through the os_build DNS unit | `systemctl status kube-internal-dns` |
 
 > [!TIP]
-> A sofka extra ([lesson 0](00-tools.md)): `ctrl-z` in the logs view hides
+> A sofka extra ([refresher 0](00-tools.md)): `ctrl-z` in the logs view hides
 > everything but warnings and errors.
 
 ## 10. Exercises
@@ -379,8 +379,8 @@ Each row is one commit, then its revert. Try any you like.
   from Gateway status.
 - It writes them to BIND over RFC2136, signed with a TSIG key, and marks
   each with a TXT ownership record.
-- The TSIG Secret is the one object made by hand, until lesson 5.
-- [Lesson 4](04-cert-manager.md) adds HTTPS to these hostnames.
+- The TSIG Secret is the one object made by hand, until refresher 5.
+- [Refresher 4](04-cert-manager.md) adds HTTPS to these hostnames.
 
 **Further reading**
 
