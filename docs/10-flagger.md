@@ -54,6 +54,30 @@ The loadtester is not a separate project: it is built and released from
 Flagger's own repository, with its own version (`0.39.0` next to Flagger's
 `1.45.0`), so it gets its own pin in 5.2.
 
+### Which to use, and when
+
+Flagger doesn't replace Cilium's routing, it drives it: Flagger writes the
+HTTPRoute, and Cilium's Gateway matches the headers and splits the traffic.
+**If the routing is permanent, write the HTTPRoute yourself. If it exists to
+release a version, use a Canary.**
+
+| Use case | Use | Set by |
+| --- | --- | --- |
+| Permanent routing: a path, header or hostname to a different Service | Cilium alone | Your own HTTPRoute ([refresher 1](01-cilium.md), 5.4 to 5.6) |
+| Release to a growing share of all traffic, judged on metrics | Flagger canary | `analysis.stepWeight` and `maxWeight` (this refresher) |
+| The same, but a user who reaches the new version stays on it | Flagger canary with session affinity | Adds `analysis.sessionAffinity` |
+| Release to chosen users first: testers, one browser, a cookie | Flagger A/B testing | `analysis.match` and `iterations` |
+| Two versions mustn't share live traffic: test the new one, then switch | Flagger blue/green | `analysis.iterations`, no `match` |
+| Find out which version users prefer | Feature flags and analytics, not a rollout | The app, such as `flagd` in [refresher 11](11-otel-demo.md) |
+
+> [!IMPORTANT]
+> One owner per route. Flagger rewrites the HTTPRoute it generates, so a
+> hand-written one for the same hostname conflicts with it. That's why 5.6
+> deletes podinfo's `route.yaml`.
+
+Flagger's A/B testing is still a release: it asks whether the new version is
+healthy for the matched users, then promotes it to everyone.
+
 ## 2. On EKS
 
 The same, against whatever implements Gateway API there (Cilium, or the AWS
@@ -882,6 +906,8 @@ sofka / k9s: `d` on the Canary; `:pods flagger-system`, `l`.
 3. Harder: replace the weighted rollout with header-based A/B testing
    (`analysis.match` on a header, `iterations` instead of `maxWeight`), and
    route only `x-canary: true` traffic to the new version.
+   The load test needs the header too (`-H 'x-canary: true'` in the `hey`
+   command), or the canary gets no traffic to measure.
 
 ## 10. Retire podinfo
 
@@ -1024,5 +1050,6 @@ the Canary.
 **Further reading**
 
 - [Flagger: Gateway API progressive delivery](https://docs.flagger.app/tutorials/gatewayapi-progressive-delivery)
+- [Flagger deployment strategies](https://docs.flagger.app/usage/deployment-strategies)
 - [Flagger metrics analysis](https://docs.flagger.app/usage/metrics)
 - [Cilium metrics](https://docs.cilium.io/en/stable/observability/metrics/)
