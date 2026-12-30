@@ -109,7 +109,7 @@ Local (`infrastructure/dev/cilium/values.yaml`):
 | `routingMode: tunnel`, vxlan | k3d doesn't install pod CIDR routes on nodes. |
 | `l2announcements.enabled` | Stands in for a cloud load balancer, with `lb-ipam.yaml`. |
 | `cgroup.autoMount.enabled: false`, `cgroup.hostRoot: /sys/fs/cgroup` | k3d nodes don't propagate mounts; without this, ClusterIPs fail with `network is unreachable`. |
-| `ipam.mode: kubernetes` | Pods use k3s's `10.42.0.0/16`. Cilium's default `10.0.0.0/8` overlaps the node network. |
+| `ipam` pool `10.42.0.0/16` | Cilium's default `cluster-pool` mode, on k3s's pod range: the default `10.0.0.0/8` overlaps the node network. Set when the cluster is built, never on a running one. |
 | `operator.replicas: 1` | One server node. |
 
 ## Shared values
