@@ -684,10 +684,12 @@ data:
     operator:
       replicas: 1
 
-    # Use the pod CIDR k3s assigns each node (10.42.0.0/16). Cilium's own default
-    # pool, 10.0.0.0/8, overlaps the node network.
+    # Cilium's default mode: its operator gives each node a pod range. Its default
+    # pool, 10.0.0.0/8, overlaps the node network, so use k3s's pod range.
     ipam:
-      mode: kubernetes
+      mode: cluster-pool
+      operator:
+        clusterPoolIPv4PodCIDRList: ["10.42.0.0/16"]
 ```
 
 The ConfigMaps hold what `bootstrap.sh` installed, except `k8sServiceHost`:
