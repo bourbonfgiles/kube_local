@@ -60,6 +60,7 @@ come before Flux, by hand. Refresher 2 is Flux itself. Refresher 0 is a referenc
 | 15 | [Minecraft](15-minecraft.md) | A Java server you can join and profile with BPF | 2 |
 | 16 | [Chaos Mesh](16-chaos.md) | Chaos experiments behind one on/off flag in Git | 11 |
 | 17 | [Admission](17-admission.md) | A seccomp default from a `MutatingAdmissionPolicy`; cert-manager's webhook highly available; alerts on every webhook and policy | 4, 7, 11 |
+| 22 | [Hubble](22-hubble.md) | A refused connection traced to the policy that fixes it. Do it any time after 10 | 1, 6, 10 |
 
 ## Where commands run
 
@@ -102,7 +103,7 @@ refresher lists the ones it needs.
 | Tool | Refreshers | Comes from |
 | --- | --- | --- |
 | `kubectl`, `helm`, `sofka`, `k9s` | All | dotfiles brewfile |
-| `cilium`, `hubble` | 1, 6, 7 | dotfiles brewfile |
+| `cilium`, `hubble` | 1, 6, 7, 11, 22 | dotfiles brewfile |
 | `flux` | 2 onwards | dotfiles brewfile (`fluxcd/tap`) |
 | `git`, `curl`, `jq` | All | dotfiles brewfile |
 | `dig` | 3 | Fedora Silverblue base image |
