@@ -489,6 +489,20 @@ checklist('17-prerequisites', 'In the cluster', [
     ('KEDA and Chaos Mesh', 'Their webhooks are in the inventory', 'Refreshers 13, 16'),
 ], YOURS, ['kubectl', 'helm', 'flux', 'git', 'curl', 'jq', TUI])
 
+# 22. Hubble
+flow('22-hubble', 'From a timeout to a fix', [
+    ('1. The caller times out', 'wget: download timed out', 'Nothing in either pod\'s logs', C),
+    ('2. Find the drop', 'hubble observe --drop-reason-desc POLICY_DENIED', 'Policy, not a broken pod', C),
+    ('3. Read the flow', 'INGRESS DENIED', 'Both identities, the pod\'s port, and whose side refused', C),
+    ('4. See the policies in force', ':networkpolicies, :ciliumnetworkpolicies', 'In sofka: which select the target, and what they allow', C),
+    ('5. Allow it from Git', 'CiliumNetworkPolicy', 'That caller, that target, that port', D),
+])
+checklist('22-prerequisites', 'In the cluster', [
+    ('Hubble Relay and UI', 'Both on since bootstrap.sh', 'Refresher 1'),
+    ('The flux-system policies', 'They refuse the call this refresher traces', 'Refresher 6'),
+    ('Flagger', 'Its pod makes the call', 'Refresher 10'),
+], YOURS, ['kubectl', 'cilium', 'hubble', 'flux', 'git', 'jq', TUI])
+
 # Root README
 flow('readme-gitops', 'This repo, run by Flux', [
     ('Git', 'kube_local master', 'Every change is a commit', C),

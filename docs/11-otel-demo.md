@@ -466,7 +466,8 @@ path stays `/jaeger/ui` unless changed in values.
 5. Harder: lock the namespace down with CiliumNetworkPolicies, one service at
    a time, using Hubble to see what each one needs. Allow the `ingress`
    entity into `frontend-proxy`. Finish with a default-deny that the shop
-   still works behind.
+   still works behind. [Refresher 22](22-hubble.md) shows how to
+   read the drops.
 
 ### Answer to exercise 4
 
