@@ -8,6 +8,11 @@
   },
   "packageRules": [
     {
+      // The refreshers run the 6.7.x image, which exits on newer charts' flags.
+      "matchDepNames": ["ghcr.io/stefanprodan/charts/podinfo"],
+      "enabled": false
+    },
+    {
       // Odd minors (9.21) are ISC's development branch: digests only.
       "matchDepNames": ["docker.io/internetsystemsconsortium/bind9"],
       "matchUpdateTypes": ["major", "minor"],
