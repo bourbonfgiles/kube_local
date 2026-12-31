@@ -8,8 +8,8 @@ spec:
   interval: 1h
   url: oci://quay.io/jetstack/charts/cert-manager
   ref:
-    tag: v1.21.2
-    digest: sha256:634dce9c13b56677a2c05e2ab76c312d0be2664022d5dd05815da67e1fd5f610
+    tag: v1.22.0
+    digest: sha256:dbc23aaa355e78f3c7e0d4d0fdeb677935bcd5d999b02675d05ee57a7c134016
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
