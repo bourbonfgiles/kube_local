@@ -31,6 +31,24 @@ left out that add nothing:
 Numbers follow the order, so a refresher that skips a section renumbers the
 rest.
 
+## Getting a commit to `master`
+
+`master` only takes pull requests that pass the `manifests` check. Where a
+refresher says `git push`, commit on a branch and merge it:
+
+```bash
+git switch -c my-change          # before the commit
+git push -u origin HEAD
+gh pr create --fill
+gh pr checks --watch
+gh pr merge --merge --delete-branch   # back on master, pulled
+```
+
+Merge with a merge commit: GitHub signs it, and `git revert -m 1` undoes the
+whole pull request.
+
+## Order
+
 The refreshers build one cluster in order: each assumes every refresher before it
 is done, and nothing is optional. The **Uses** column below says which
 earlier refreshers it leans on most.

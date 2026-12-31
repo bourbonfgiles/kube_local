@@ -355,7 +355,7 @@ metadata:
   namespace: flux-system
 spec:
   distribution:
-    # The minor Flux runs now (`flux version`); bump it in Experiment
+    # The minor Flux runs now (`flux version`); bump it in its own commit
     version: "2.9.x"
     registry: ghcr.io/fluxcd
   components:
@@ -553,8 +553,8 @@ metadata:
   namespace: flux-system
 spec:
   distribution:
-    # The minor Flux runs now (`flux version`); bump it in Iterate
-    version: "2.10.x"
+    # The minor Flux runs now (`flux version`); bump it in its own commit
+    version: "2.9.x"
     registry: ghcr.io/fluxcd
   components:
     - source-controller
@@ -587,8 +587,8 @@ metadata:
   namespace: flux-system
 spec:
   distribution:
-    # The minor Flux runs now (`flux version`); bump it in Iterate
-    version: "2.10.x"
+    # The minor Flux runs now (`flux version`); bump it in its own commit
+    version: "2.9.x"
     registry: ghcr.io/fluxcd
   components:
     - source-controller
@@ -711,6 +711,11 @@ you like.
 > kubectl --context k3d-dev apply -f infrastructure/dev-config/flux/git-signers.yaml
 > kubectl --context k3d-dev apply -f infrastructure/dev-config/flux/instance.yaml
 > ```
+>
+> Secret `sops-age` went with the old cluster too, so Kustomization
+> `secrets` fails until you make a new key, put its public half in
+> `.sops.yaml` and run `sops updatekeys` on every file under `secrets/`:
+> [refresher 5](05-sops.md), steps 5.2 and 5.3, then exercise 2.
 
 ## 9. Exercises
 

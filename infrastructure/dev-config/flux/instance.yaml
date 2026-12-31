@@ -6,7 +6,7 @@ metadata:
   namespace: flux-system
 spec:
   distribution:
-    # The minor Flux runs now (`flux version`); bump it in Iterate
+    # The minor Flux runs now (`flux version`); bump it in its own commit
     version: "2.10.x"
     registry: ghcr.io/fluxcd
   components:

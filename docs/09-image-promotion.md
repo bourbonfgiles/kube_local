@@ -365,6 +365,7 @@ spec:
   dependsOn:
     - name: infra-base # creates the namespaces
   interval: 10m
+  retryInterval: 1m
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -391,6 +392,7 @@ spec:
     - name: apps-base # creates the app namespaces
     # ── end new ──
   interval: 10m
+  retryInterval: 1m
   sourceRef:
     kind: GitRepository
     name: flux-system
