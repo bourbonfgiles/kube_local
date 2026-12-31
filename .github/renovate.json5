@@ -8,6 +8,13 @@
   },
   "packageRules": [
     {
+      // Cilium is built against one Gateway API minor (go.mod in its repo): patches
+      // only. Raise it by hand with the Cilium minor that moves.
+      "matchDepNames": ["kubernetes-sigs/gateway-api"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
       // The refreshers run the 6.7.x image, which exits on newer charts' flags.
       "matchDepNames": ["ghcr.io/stefanprodan/charts/podinfo"],
       "enabled": false
