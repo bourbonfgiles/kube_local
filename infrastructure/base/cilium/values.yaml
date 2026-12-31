@@ -29,6 +29,11 @@ data:
     bpf:
       monitorAggregation: none
 
+    # The agents and Envoy must agree on this, or Envoy gets no config. bootstrap.sh's
+    # Helm install owns fields that Flux can't remove, so don't rely on the default.
+    envoy:
+      xdsMode: ads
+
     gatewayAPI:
       enabled: true
 
