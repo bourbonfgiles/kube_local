@@ -4,7 +4,7 @@ set -euo pipefail
 
 CLUSTER="${1:-dev}"
 CONTEXT="k3d-${CLUSTER}"
-GATEWAY_API_VERSION="v1.6.3"
+GATEWAY_API_VERSION="v1.7.1"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${HERE}/../.."
 
