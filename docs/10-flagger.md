@@ -721,10 +721,14 @@ spec:
     type: prometheus
     address: http://kube-prometheus-stack-prometheus.monitoring:9090
   query: |
-    100 * sum(rate(hubble_http_requests_total{destination_namespace="podinfo",destination_workload="podinfo",status=~"5.."}[1m]))
+    100 * (sum(rate(hubble_http_requests_total{destination_namespace="podinfo",destination_workload="podinfo",status=~"5.."}[1m])) or vector(0))
       /
     sum(rate(hubble_http_requests_total{destination_namespace="podinfo",destination_workload="podinfo"}[1m]))
 ```
+
+`or vector(0)` makes no errors count as 0. Without it the query returns
+nothing until the first 5xx, and Flagger fails a check that returns nothing.
+With no traffic at all it still returns nothing, so the check still fails.
 
 **Change:** the Canary checks it, failing above 1%.
 
