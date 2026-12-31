@@ -84,8 +84,8 @@ kubectl --context k3d-dev apply -f route.yaml
 ### 5.1 The chart
 
 **Change:** the chart with its defaults. Values kept anywhere (components
-off, resources) go in base; hostnames, root URLs and load in dev. Both start
-empty.
+off, resources) go in base; hostnames, root URLs and load in dev. Base starts
+with Kafka's partition count, dev empty.
 
 ```bash
 mkdir -p apps/base/otel-demo apps/dev/otel-demo
@@ -148,8 +148,17 @@ metadata:
   labels:
     reconcile.fluxcd.io/watch: Enabled
 data:
-  values.yaml: "{}"
+  values.yaml: |
+    components:
+      kafka:
+        envOverrides:
+          - name: KAFKA_NUM_PARTITIONS
+            value: "3"
 ```
+
+| Value | Why |
+| --- | --- |
+| `KAFKA_NUM_PARTITIONS` | New topics get 3 partitions, not Kafka's 1. A consumer group can't use more consumers than partitions, so [refresher 13](13-keda.md) needs them to scale |
 
 **Write `apps/dev/otel-demo/values.yaml`**
 ```yaml

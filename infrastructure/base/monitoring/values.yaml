@@ -16,4 +16,4 @@ data:
         podMonitorSelectorNilUsesHelmValues: false
     grafana:
       admin:
-        existingSecret: grafana-admin   # step 2; keys admin-user, admin-password
+        existingSecret: grafana-admin   # from secrets/dev; keys admin-user, admin-password

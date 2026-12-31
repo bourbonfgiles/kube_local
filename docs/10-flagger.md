@@ -688,7 +688,7 @@ the way you would in real life:
 
 ```bash
 git pull
-git revert --no-edit HEAD
+git revert --no-edit -m 1 HEAD   # HEAD is the PR's merge commit
 git push
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 kubectl --context k3d-dev get canaries -n podinfo -w
@@ -878,7 +878,7 @@ not Git. Ask why it failed, then revert:
 kubectl --context k3d-dev -n podinfo events --for canary/podinfo
 kubectl --context k3d-dev -n flagger-system logs deploy/flagger --tail 50
 git pull
-git revert --no-edit HEAD
+git revert --no-edit -m 1 HEAD   # HEAD is the PR's merge commit
 git push
 flux --context k3d-dev reconcile kustomization apps-dev --with-source
 ```

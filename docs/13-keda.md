@@ -252,7 +252,9 @@ kubectl --context k3d-dev -n otel-demo exec deploy/kafka -- \
   /opt/kafka/bin/kafka-consumer-groups.sh --describe --group accounting --bootstrap-server localhost:9092
 ```
 
-Note the partition count; one experiment goes past it.
+Expected: `PartitionCount: 3`, from `KAFKA_NUM_PARTITIONS` in
+`apps/base/otel-demo/values.yaml` ([refresher 11](11-otel-demo.md) step 5.1).
+One experiment goes past it.
 
 sofka / k9s: `:pods otel-demo`, `s` on `kafka`.
 
@@ -336,7 +338,8 @@ with the load up, then its revert. Try any you like.
 | Change | Result |
 | --- | --- |
 | `lagThreshold: "2"` (from `"10"`) | Scales out much sooner |
-| `maxReplicaCount: 6` (from 3) | Consumers past the partition count get no partition, so lag falls no faster |
+| `maxReplicaCount: 6` (from 3) | Still 3 replicas: the `kafka` scaler stops at the partition count |
+| `maxReplicaCount: 6` and `allowIdleConsumers: "true"` in the trigger's `metadata` | Up to 6 replicas, but the extra 3 get no partition, so lag falls no faster |
 | `minReplicaCount: 0` (from 1) | Zero when idle. KEDA, not the HPA, takes it from 0 to 1; meanwhile orders wait in Kafka |
 
 ## 8. Troubleshooting
@@ -345,7 +348,7 @@ with the load up, then its revert. Try any you like.
 | --- | --- | --- |
 | Replicas flap between two values | helm-controller's drift detection and KEDA both set replicas | Ignore `/spec/replicas` for Deployments in the HelmRelease's `spec.driftDetection` ([refresher 10](10-flagger.md) step 5.5) |
 | Two HPAs fight over `accounting` | An HPA of your own for the same Deployment | Delete it; KEDA owns the HPA |
-| More replicas, lag no lower | Consumers beyond the partition count get no partition | Keep `maxReplicaCount` at or below the partition count |
+| Never more than one replica, however high the lag | The topic has 1 partition: it was created before `KAFKA_NUM_PARTITIONS` was set | `kafka-topics.sh --alter --topic orders --partitions 3`, run like the commands in 5.2 |
 | ScaledObject not ready, nothing scales | Wrong `bootstrapServers` or `consumerGroup`; it doesn't fail loudly | sofka's `X` on the ScaledObject shows its Ready message; the reason is in keda-operator's logs |
 | `apps-base` stuck after the ScaledObject commit | KEDA's CRDs aren't installed yet | Commit KEDA first, wait for Ready |
 

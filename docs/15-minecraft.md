@@ -362,7 +362,8 @@ git commit -m "Minecraft: drop the release"
 git push
 flux --context k3d-dev reconcile kustomization apps-base --with-source
 kubectl --context k3d-dev get pvc,pv -A | grep minecraft
-git revert --no-edit HEAD
+git pull
+git revert --no-edit -m 1 HEAD   # HEAD is the PR's merge commit
 git push
 flux --context k3d-dev reconcile kustomization apps-base --with-source
 kubectl --context k3d-dev get pvc -n minecraft

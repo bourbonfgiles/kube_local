@@ -749,7 +749,7 @@ kubectl --context k3d-dev get helmreleases -n kube-system -w
 >
 > ```bash
 > flux --context k3d-dev suspend helmrelease cilium -n kube-system
-> git revert --no-edit HEAD
+> git revert --no-edit -m 1 HEAD   # HEAD is the PR's merge commit
 > overlays/local/bootstrap.sh
 > git push
 > ```

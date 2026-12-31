@@ -255,6 +255,7 @@ spec:
   dependsOn:
     - name: infra-base          # creates the namespaces
   interval: 10m
+  retryInterval: 1m
   sourceRef:
     kind: GitRepository
     name: flux-system

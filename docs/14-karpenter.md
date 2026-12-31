@@ -112,6 +112,7 @@ Everything is local: on EKS the AWS provider's published chart replaces it.
 | GitRepository | `kube-system/karpenter` | `infrastructure/dev/karpenter/source.yaml` |
 | HelmRelease | `kube-system/karpenter` | `infrastructure/dev/karpenter/release.yaml` |
 | ConfigMap | `kube-system/karpenter-values-dev` | `infrastructure/dev/karpenter/values.yaml` |
+| CustomResourceDefinition | `kwoknodeclasses.karpenter.kwok.sh` | `infrastructure/dev/karpenter/kwoknodeclass-crd.yaml` |
 | KWOKNodeClass, NodePool | `default` | `infrastructure/dev-config/karpenter/nodepool.yaml` |
 | Alert, changed | `flux-system/discord` | `infrastructure/dev-config/flux/notifications.yaml`: GitRepository in `kube-system` |
 
@@ -167,8 +168,13 @@ cd ~/repos/personal/kube_local
 ### 5.4 The chart, from Git
 
 **Change:** a GitRepository at the tag from 5.1, a values ConfigMap with the
-values above plus the image's tag and digest, and a HelmRelease on
-`./kwok/charts`. helm-controller installs the chart's `crds/` itself.
+values above plus the image's tag and digest, a HelmRelease on
+`./kwok/charts`, and one CRD.
+
+helm-controller installs the chart's `crds/` itself, except KWOKNodeClass's:
+in the repo that file is a symlink, and source-controller leaves symlinks out
+of its artifact. Without it, `infra-dev-config` fails with `no matches for
+kind "KWOKNodeClass"`.
 
 The tag and digest come from your build, so set them again (a new shell
 loses them) and write the source and values from them:
@@ -178,6 +184,8 @@ KARPENTER_VERSION=$(git -C ~/repos/personal/karpenter describe --tags --exact-ma
 DIGEST=$(skopeo inspect --tls-verify=false \
   docker://localhost:5050/karpenter/kwok:"$KARPENTER_VERSION" | jq -r .Digest)
 mkdir -p infrastructure/dev/karpenter
+cp ~/repos/personal/karpenter/kwok/apis/crds/karpenter.kwok.sh_kwoknodeclasses.yaml \
+  infrastructure/dev/karpenter/kwoknodeclass-crd.yaml
 ```
 
 **Write `infrastructure/dev/karpenter/source.yaml`**
