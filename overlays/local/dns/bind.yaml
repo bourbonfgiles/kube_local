@@ -55,14 +55,14 @@ spec:
       # emptyDir; the seed file only needs the SOA and NS records.
       initContainers:
         - name: seed-zone
-          image: docker.io/internetsystemsconsortium/bind9:9.20@sha256:978201d91548ec63c3b1c1befd5e6a3c9fa127f79f9058fd82d8e3493fe90ce1
+          image: docker.io/internetsystemsconsortium/bind9:9.20@sha256:1b79cac9c1f83c459a0171dd62130f2b195807afa192e9b4287cb67f07b84aed
           command: ["sh", "-c", "cp /config/kube.internal.zone /var/lib/bind/ && chown bind:bind /var/lib/bind/kube.internal.zone"]
           volumeMounts:
             - { name: config, mountPath: /config }
             - { name: zones, mountPath: /var/lib/bind }
       containers:
         - name: bind
-          image: docker.io/internetsystemsconsortium/bind9:9.20@sha256:978201d91548ec63c3b1c1befd5e6a3c9fa127f79f9058fd82d8e3493fe90ce1
+          image: docker.io/internetsystemsconsortium/bind9:9.20@sha256:1b79cac9c1f83c459a0171dd62130f2b195807afa192e9b4287cb67f07b84aed
           args: ["-u", "bind", "-g", "-c", "/etc/bind/named.conf"]
           command: ["/usr/sbin/named"]
           ports:
